@@ -1,0 +1,25 @@
+# Supabase CLI project configuration.
+#
+# This is a Phase 0 placeholder so the expected file exists in version
+# control. Run `supabase init` only if you need the CLI to regenerate this
+# file with its full default contents, or `supabase link --project-ref
+# <ref>` to connect to a real hosted project. No schema exists yet -
+# migrations start in Phase 2 (identity/RLS) and Phase 3 (products/inventory).
+
+project_id = "retailos-pos"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+
+[db]
+port = 54322
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"

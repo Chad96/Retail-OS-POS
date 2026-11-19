@@ -1,0 +1,97 @@
+:root {
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-text: #0f172a;
+  --color-text-muted: #64748b;
+  --color-accent: #1e1b4b;
+  --color-border: #e2e8f0;
+  --color-success: #15803d;
+  --color-danger: #b91c1c;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.shell__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.5rem;
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.shell__logo {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.shell__status {
+  font-size: 0.875rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.shell__status[data-online='false'] {
+  background: var(--color-danger);
+}
+
+.shell__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 2rem;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.shell__body h1 {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+.shell__body p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.shell__status-grid {
+  margin-top: 1rem;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.shell__status-grid dt {
+  color: var(--color-text-muted);
+}
+
+#backend-status[data-state='ok'] {
+  color: var(--color-success);
+  font-weight: 600;
+}
+
+#backend-status[data-state='error'] {
+  color: var(--color-danger);
+  font-weight: 600;
+}

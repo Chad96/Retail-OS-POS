@@ -1,0 +1,83 @@
+# RetailOS POS
+
+A modular, offline-aware Point of Sale and retail management platform for small and medium-sized retailers, initially targeting South Africa.
+
+> **Status:** Phase 0 — foundation only. No business modules (products, POS, inventory, etc.) exist yet. See [docs/CLAUDE_MASTER_PROMPT.md](docs/CLAUDE_MASTER_PROMPT.md) for the full specification and phase roadmap.
+
+## Stack
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | Vite + Vanilla JavaScript (ES Modules) + HTML5/CSS3, installable PWA |
+| Backend | Node.js + TypeScript + Fastify, REST API, Zod validation |
+| Database/Identity | Supabase PostgreSQL + Supabase Auth, Row Level Security |
+| Logging | Pino (structured JSON in production, pretty-printed in development) |
+| Testing | Vitest (unit/integration), Playwright (e2e, added when UI exists) |
+
+Architecture is a **modular monolith** — one deployable backend, cleanly separated business domains. See [docs/architecture/overview.md](docs/architecture/overview.md).
+
+## Repository layout
+
+```
+retailos-pos/
+├── frontend/         Vite + Vanilla JS PWA
+├── backend/          Fastify + TypeScript API
+├── supabase/         SQL migrations, seed data, CLI config
+├── docs/             Architecture, API, database, deployment, hardware, ADRs
+├── tests/            Cross-cutting e2e / integration tests
+└── .github/workflows CI
+```
+
+## Prerequisites
+
+- Node.js 20+ and npm 10+
+- A Supabase project (or the Supabase CLI for local development) — required even in Phase 0 because the backend validates its presence at startup
+
+## Setup
+
+```bash
+npm install
+
+cp .env.example backend/.env
+cp .env.example frontend/.env   # only VITE_-prefixed vars are read
+```
+
+Edit `backend/.env` and `frontend/.env` with real Supabase project values. `SUPABASE_SERVICE_ROLE_KEY` must only ever exist in `backend/.env` — never in the frontend.
+
+## Running the apps
+
+```bash
+npm run dev             # backend (port 4000) + frontend (port 5173) together
+npm run dev:backend     # backend only
+npm run dev:frontend    # frontend only
+```
+
+Visit http://localhost:5173 — the shell page calls the backend's `/health` endpoint and shows the result. Swagger/OpenAPI docs are served at http://localhost:4000/docs.
+
+## Quality checks
+
+```bash
+npm run lint             # ESLint across frontend + backend
+npm run format:check     # Prettier check
+npm run typecheck        # TypeScript, backend
+npm test                 # Vitest, backend
+npm run build            # production build, both workspaces
+```
+
+## Environment variables
+
+See [.env.example](.env.example) for the full list. The backend fails fast at startup with a readable error if required variables are missing or malformed (see `backend/src/config/env.ts`).
+
+## What's deliberately not here yet
+
+- No business modules (auth, products, POS, inventory, etc.) — Phase 2 onward.
+- No database schema or migrations — Phase 2/3.
+- No full offline transaction engine (IndexedDB queue, sync, conflict resolution) — only PWA installability and app-shell caching exist today. See [docs/architecture/pwa-foundation.md](docs/architecture/pwa-foundation.md).
+- No design system beyond the minimal Phase 0 shell styling — Phase 1.
+
+## Documentation
+
+- [docs/architecture/overview.md](docs/architecture/overview.md) — module convention, backend structure.
+- [docs/architecture/pwa-foundation.md](docs/architecture/pwa-foundation.md) — what the Phase 0 PWA scaffolding does and does not do.
+- [docs/decisions/](docs/decisions/) — Architecture Decision Records.
+- [docs/CLAUDE_MASTER_PROMPT.md](docs/CLAUDE_MASTER_PROMPT.md) — full engineering specification and working agreement.

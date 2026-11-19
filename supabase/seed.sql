@@ -1,0 +1,6 @@
+-- RetailOS POS - local development seed data.
+--
+-- Empty by design for Phase 0: no schema exists yet. Seed data for demo
+-- businesses/products/employees will be added once the Phase 2 (identity)
+-- and Phase 3 (products/inventory) migrations land, and must never be
+-- applied against a production project.

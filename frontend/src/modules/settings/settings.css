@@ -1,0 +1,120 @@
+.theme-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.theme-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.theme-choice:hover {
+  border-color: var(--color-text-subtle);
+}
+
+.theme-choice:has(.theme-choice__input:checked) {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.theme-choice:has(.theme-choice__input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+.theme-choice__input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Mini window previews — fixed colours on purpose: they depict each theme
+   regardless of the theme currently active. */
+.theme-choice__preview {
+  --p-bg: #f6f6f7;
+  --p-surface: #ffffff;
+  --p-line: #dcdce2;
+  --p-accent: #4f46e5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 5.5rem;
+  padding: 10px;
+  border: 1px solid rgb(128 128 140 / 0.25);
+  border-radius: var(--radius-md);
+  background: var(--p-bg);
+  overflow: hidden;
+}
+
+.theme-choice__preview--dark {
+  --p-bg: #0b0b0e;
+  --p-surface: #1a1a1f;
+  --p-line: #2e2e36;
+  --p-accent: #8b93fb;
+}
+
+.theme-choice__preview--system {
+  background: linear-gradient(135deg, #f6f6f7 0 50%, #0b0b0e 50% 100%);
+}
+
+.theme-choice__preview-bar {
+  width: 40%;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--p-accent);
+}
+
+.theme-choice__preview-line {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--p-line);
+}
+
+.theme-choice__preview-line--short {
+  width: 65%;
+}
+
+.theme-choice__preview--system .theme-choice__preview-line {
+  background: rgb(128 128 140 / 0.5);
+}
+
+.theme-choice__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.theme-choice__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-medium);
+}
+
+.theme-choice__label .icon {
+  color: var(--color-text-muted);
+}
+
+.theme-choice__detail {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 720px) {
+  .theme-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

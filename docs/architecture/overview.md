@@ -35,17 +35,18 @@ Rules:
 
 Directories that exist but are intentionally empty placeholders until their phase (`core/db`, `core/middleware`, `core/security`, `modules`, `integrations/{printers,barcode,payments}`) carry a `.gitkeep` explaining why.
 
-## Frontend core (Phase 0)
+## Frontend
 
-- `src/main.js` — entry point: renders the shell, registers the service worker in production builds only.
-- `src/app/shell.js` — Phase 0 placeholder view. Calls the backend `/health` endpoint and shows online/offline + backend-reachability status. Will be replaced by the real app shell/router in Phase 1.
+The design system, component library, router, layouts and page lifecycle (Phase 1) are documented in [frontend.md](./frontend.md). Core services that predate it:
+
+- `src/main.js` — entry point: loads global styles, starts the app (`src/app/app.js`), registers the service worker in production builds only.
 - `src/core/api/client.js` — thin `fetch` wrapper with a typed `ApiError`. No auth header injection yet — that lands in Phase 2 with Supabase Auth, deliberately not stubbed out beforehand.
 - `src/core/events/event-bus.js` — minimal pub/sub used to decouple core services from UI.
 - `src/core/events/connectivity.js` — wraps `navigator.onLine` / online/offline events through the event bus.
-- `src/core/offline/register-service-worker.js` — registers `public/sw.js`, exposes an update-available signal without forcing an unannounced reload.
-- `src/core/storage/local-preferences.js` — small `localStorage` wrapper for non-sensitive UI preferences only. This is **not** the offline business-data store; see [pwa-foundation.md](./pwa-foundation.md).
+- `src/core/offline/register-service-worker.js` — registers `public/sw.js`, exposes an update-available signal (surfaced as a toast) and reloads only after the user accepts the update.
+- `src/core/storage/local-preferences.js` — small `localStorage` wrapper for non-sensitive UI preferences only (theme, sidebar state). This is **not** the offline business-data store; see [pwa-foundation.md](./pwa-foundation.md).
 
-Module folders under `src/modules/*` are empty scaffolding for Phase 1 onward.
+Module folders under `src/modules/*` without a page file are still empty scaffolding; their routes render an honest "arrives in Phase N" page.
 
 ## Database
 

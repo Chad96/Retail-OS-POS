@@ -36,7 +36,15 @@ export default [
     },
   },
   {
-    files: ['**/*.config.js', 'eslint.config.js', 'frontend/scripts/**/*.mjs'],
+    files: ['frontend/public/theme-init.js'],
+    languageOptions: {
+      // Classic (non-module) script that must run in every browser before
+      // the module bundle loads.
+      sourceType: 'script',
+    },
+  },
+  {
+    files: ['**/*.config.js', 'eslint.config.js', 'frontend/scripts/**/*.mjs', 'tests/e2e/**/*.js'],
     languageOptions: {
       globals: { ...globals.node },
     },

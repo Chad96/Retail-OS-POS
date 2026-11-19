@@ -1,15 +1,15 @@
-import { renderShell } from './app/shell.js';
-import { registerServiceWorker } from './core/offline/register-service-worker.js';
+import '@fontsource-variable/inter';
+import './styles/index.css';
+import { startApp } from './app/app.js';
+import { setupServiceWorkerUpdates } from './app/services/sw-update.js';
+import { getHealth } from './core/api/client.js';
 
 const root = document.getElementById('app');
-renderShell(root);
+if (!root) throw new Error('Missing #app root element');
 
+startApp(root, { getHealth });
+
+// Skipped in development to avoid stale-cache confusion while iterating.
 if (import.meta.env.PROD) {
-  registerServiceWorker({
-    onUpdateAvailable: () => {
-      // Phase 1 replaces this with a dismissible toast component; Phase 0
-      // only needs the update signal to exist and not auto-reload.
-      console.info('A new version of RetailOS POS is available.');
-    },
-  });
+  void setupServiceWorkerUpdates();
 }

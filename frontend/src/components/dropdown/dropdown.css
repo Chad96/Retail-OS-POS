@@ -1,0 +1,110 @@
+.dropdown {
+  position: relative;
+  display: inline-flex;
+}
+
+.dropdown__menu {
+  position: absolute;
+  z-index: var(--z-dropdown);
+  min-width: 12rem;
+  max-width: min(20rem, calc(100vw - 2rem));
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-lg);
+  animation: dropdown-in var(--duration-base) var(--ease-out);
+}
+
+.dropdown__menu[hidden] {
+  display: none;
+}
+
+.dropdown__menu--bottom {
+  top: calc(100% + var(--space-1-5));
+}
+
+.dropdown__menu--top {
+  bottom: calc(100% + var(--space-1-5));
+}
+
+.dropdown__menu--start {
+  left: 0;
+}
+
+.dropdown__menu--end {
+  right: 0;
+}
+
+@keyframes dropdown-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+.dropdown__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  width: 100%;
+  min-height: var(--control-h-sm);
+  padding: var(--space-1-5) var(--space-2-5);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--text-base);
+  text-align: left;
+}
+
+.dropdown__item > .icon {
+  color: var(--color-text-muted);
+}
+
+.dropdown__item:hover,
+.dropdown__item:focus-visible {
+  outline: none;
+  background: var(--color-surface-hover);
+}
+
+.dropdown__item[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.dropdown__item--danger,
+.dropdown__item--danger > .icon {
+  color: var(--color-danger);
+}
+
+.dropdown__item--danger:hover,
+.dropdown__item--danger:focus-visible {
+  background: var(--color-danger-soft);
+}
+
+.dropdown__item-label {
+  flex: 1;
+}
+
+.dropdown__item kbd {
+  margin-left: auto;
+}
+
+.dropdown__check {
+  display: inline-flex;
+  color: var(--color-accent);
+}
+
+.dropdown__separator {
+  height: 1px;
+  margin: var(--space-1) calc(-1 * var(--space-1));
+  background: var(--color-border);
+}
+
+.dropdown__heading {
+  padding: var(--space-1-5) var(--space-2-5) var(--space-1);
+  color: var(--color-text-subtle);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}

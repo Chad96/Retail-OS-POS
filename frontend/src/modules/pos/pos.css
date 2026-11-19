@@ -1,0 +1,123 @@
+.pos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(22rem, 26rem);
+  height: 100%;
+}
+
+/* Catalogue side */
+.pos__catalogue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-5);
+  background: var(--color-bg);
+}
+
+.pos__search .input__control {
+  height: 3.25rem;
+  border-radius: var(--radius-lg);
+}
+
+.pos__grid {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  overflow-y: auto;
+}
+
+/* Cart side */
+.pos__cart {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.pos__cart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.pos__cart-header h2 {
+  font-size: var(--text-md);
+}
+
+.pos__cart-items {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.pos__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+}
+
+.pos__totals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pos__total-row {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-text-muted);
+}
+
+.pos__total-row--grand {
+  margin-top: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.pos__note {
+  color: var(--color-text-subtle);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+/* Portrait tablets & phones: stack, keeping totals + pay visible */
+@media (max-width: 900px) {
+  .pos {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .pos__cart {
+    border-top: 1px solid var(--color-border);
+    border-left: 0;
+  }
+
+  .pos__cart-items {
+    display: none;
+  }
+
+  .pos__catalogue {
+    padding: var(--space-4);
+  }
+
+  .pos__summary {
+    padding: var(--space-4);
+  }
+}

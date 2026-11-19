@@ -14,4 +14,8 @@ Full specification: [docs/CLAUDE_MASTER_PROMPT.md](docs/CLAUDE_MASTER_PROMPT.md)
 
 ## Current status
 
-Phase 0 (foundation) complete. See [docs/architecture/overview.md](docs/architecture/overview.md) and [docs/architecture/pwa-foundation.md](docs/architecture/pwa-foundation.md) for what exists and what is deliberately deferred.
+Phase 0 (foundation) complete. Phase 1 (design system, app shell, routing, components, themes) implemented on branch `phase-1/ui-foundation`, pending review. See [docs/architecture/overview.md](docs/architecture/overview.md), [docs/architecture/frontend.md](docs/architecture/frontend.md) and [docs/architecture/pwa-foundation.md](docs/architecture/pwa-foundation.md) for what exists and what is deliberately deferred.
+
+Frontend conventions: build DOM with `h()` (never `innerHTML` with dynamic data); use design tokens from `frontend/src/styles/tokens.css`; screens for later phases show an honest "arrives in Phase N" page, never mock data.
+
+Tooling note: if Vitest/Vite fail with "Cannot find native binding" (rolldown), the lockfile lost its optional platform packages (npm bug npm/cli#4828). Fix by deleting `node_modules` + `package-lock.json` and running `npm install` once at the root.

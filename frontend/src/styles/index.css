@@ -1,0 +1,7 @@
+/*
+ * Global stylesheet entry. Only tokens and document-level base styles live
+ * here; each component, layout and module imports its own stylesheet next to
+ * its JavaScript so styles ship with the code that uses them.
+ */
+@import './tokens.css';
+@import './base.css';

@@ -1,0 +1,211 @@
+.app-layout {
+  --sidebar-current-w: var(--sidebar-w);
+  display: grid;
+  grid-template-columns: var(--sidebar-current-w) minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.app-layout:has(.sidebar[data-collapsed='true']) {
+  --sidebar-current-w: var(--sidebar-w-rail);
+}
+
+/* Sidebar */
+.sidebar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sidebar);
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.sidebar__header {
+  display: flex;
+  align-items: center;
+  height: var(--topbar-h);
+  padding: 0 var(--space-4);
+  flex-shrink: 0;
+}
+
+.sidebar__scroll {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-3) var(--space-3) var(--space-4);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.sidebar__footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+/* Rail mode — shared rules for user-collapsed and tablet widths */
+.sidebar[data-collapsed='true'] .brand__text,
+.sidebar[data-collapsed='true'] .nav__label,
+.sidebar[data-collapsed='true'] .nav__heading {
+  display: none;
+}
+
+.sidebar[data-collapsed='true'] .sidebar__header {
+  justify-content: center;
+  padding: 0;
+}
+
+.sidebar[data-collapsed='true'] .nav__link {
+  justify-content: center;
+  padding: 0;
+}
+
+.sidebar[data-collapsed='true'] .nav__section + .nav__section {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.sidebar[data-collapsed='true'] .sidebar__footer {
+  justify-content: center;
+}
+
+/* Main column */
+.app-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--topbar-h);
+  padding: 0 var(--space-4) 0 var(--space-8);
+  border-bottom: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  backdrop-filter: saturate(1.4) blur(10px);
+}
+
+.topbar__menu,
+.topbar__brand-mobile {
+  display: none;
+}
+
+.topbar__breadcrumb {
+  flex: 1;
+  min-width: 0;
+}
+
+.topbar__breadcrumb ol {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.topbar__breadcrumb li[aria-current='page'] {
+  overflow: hidden;
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+}
+
+.topbar__crumb-section {
+  color: var(--color-text-subtle);
+}
+
+.topbar__crumb-sep {
+  display: inline-flex;
+  color: var(--color-text-subtle);
+}
+
+.topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.app-outlet {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-outlet:focus {
+  outline: none;
+}
+
+/* Mobile navigation drawer */
+.mobile-nav .overlay__body {
+  padding: 0 var(--space-3) var(--space-5);
+}
+
+/* Tablet: forced icon rail */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .app-layout {
+    --sidebar-current-w: var(--sidebar-w-rail);
+  }
+
+  .sidebar .brand__text,
+  .sidebar .nav__label,
+  .sidebar .nav__heading,
+  .sidebar__footer {
+    display: none;
+  }
+
+  .sidebar .sidebar__header {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .sidebar .nav__link {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .sidebar .nav__section + .nav__section {
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .topbar {
+    padding-left: var(--space-6);
+  }
+}
+
+/* Mobile: sidebar replaced by the drawer */
+@media (max-width: 767px) {
+  .app-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar {
+    display: none;
+  }
+
+  .topbar {
+    gap: var(--space-2);
+    padding: 0 var(--space-2);
+  }
+
+  .topbar__menu,
+  .topbar__brand-mobile {
+    display: inline-flex;
+  }
+
+  .topbar__breadcrumb {
+    display: none;
+  }
+
+  .status-indicator .badge__label {
+    max-width: 7rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

@@ -1,0 +1,195 @@
+/*
+ * Design tokens — the single source of truth for colour, type, spacing,
+ * radius, elevation, motion and layering. Components must use these
+ * variables rather than literal values.
+ *
+ * Theming: light values live on :root. Dark values override colour/shadow
+ * tokens under [data-theme='dark']. `data-theme` is always a *resolved*
+ * value ('light' | 'dark') set before first paint by public/theme-init.js and
+ * kept current by src/core/theme/theme.js, so CSS never needs a
+ * prefers-color-scheme media query.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Typography */
+  --font-sans:
+    'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
+    Arial, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Consolas, monospace;
+
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+
+  --leading-tight: 1.25;
+  --leading-snug: 1.375;
+  --leading-normal: 1.5;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --tracking-tighter: -0.022em;
+  --tracking-tight: -0.011em;
+  --tracking-wide: 0.06em;
+
+  /* Spacing — 4px grid */
+  --space-0-5: 0.125rem;
+  --space-1: 0.25rem;
+  --space-1-5: 0.375rem;
+  --space-2: 0.5rem;
+  --space-2-5: 0.625rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* Radius */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 999px;
+
+  /* Control & layout sizing */
+  --control-h-sm: 2rem;
+  --control-h-md: 2.25rem;
+  --control-h-lg: 2.75rem;
+  --control-h-xl: 3.5rem;
+  --sidebar-w: 15rem;
+  --sidebar-w-rail: 4.25rem;
+  --topbar-h: 3.5rem;
+  --content-max: 80rem;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 280ms;
+
+  /* Layers */
+  --z-sticky: 10;
+  --z-sidebar: 20;
+  --z-dropdown: 50;
+  --z-overlay: 100;
+  --z-toast: 200;
+  --z-tooltip: 300;
+
+  /* Colour — light */
+  --color-bg: #f6f6f7;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-surface-muted: #f3f3f5;
+  --color-surface-hover: #f0f0f2;
+  --color-surface-active: #e7e7eb;
+  --color-border: #e4e4e8;
+  --color-border-strong: #d2d2d9;
+  --color-text: #17171c;
+  --color-text-muted: #52525c;
+  --color-text-subtle: #6b6b76;
+  --color-text-inverse: #ffffff;
+
+  --color-accent: #4f46e5;
+  --color-accent-hover: #4338ca;
+  --color-accent-active: #3730a3;
+  --color-accent-contrast: #ffffff;
+  --color-accent-soft: #eef0ff;
+  --color-accent-soft-text: #3b32c4;
+
+  --color-success: #15803d;
+  --color-success-soft: #ecfdf3;
+  --color-success-soft-text: #166534;
+  --color-warning: #b45309;
+  --color-warning-soft: #fff7e8;
+  --color-warning-soft-text: #92400e;
+  --color-danger: #dc2626;
+  --color-danger-hover: #b91c1c;
+  --color-danger-contrast: #ffffff;
+  --color-danger-soft: #fef2f2;
+  --color-danger-soft-text: #991b1b;
+  --color-info: #0369a1;
+  --color-info-soft: #eef8ff;
+  --color-info-soft-text: #075985;
+
+  --color-focus: #4f46e5;
+  --focus-ring: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-focus);
+  --color-backdrop: rgb(17 17 24 / 0.42);
+  --color-skeleton: #ececf0;
+  --color-skeleton-shine: #f7f7f9;
+  --color-tooltip-bg: #1d1d24;
+  --color-tooltip-text: #f7f7f9;
+
+  /* Elevation */
+  --shadow-xs: 0 1px 2px rgb(16 16 24 / 0.05);
+  --shadow-sm: 0 1px 2px rgb(16 16 24 / 0.05), 0 1px 3px rgb(16 16 24 / 0.07);
+  --shadow-md: 0 4px 10px -2px rgb(16 16 24 / 0.08), 0 2px 4px -2px rgb(16 16 24 / 0.05);
+  --shadow-lg: 0 12px 28px -6px rgb(16 16 24 / 0.14), 0 4px 10px -4px rgb(16 16 24 / 0.06);
+  --shadow-xl: 0 24px 56px -12px rgb(16 16 24 / 0.25);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-bg: #0b0b0e;
+  --color-surface: #131317;
+  --color-surface-raised: #1a1a1f;
+  --color-surface-muted: #17171c;
+  --color-surface-hover: #1e1e24;
+  --color-surface-active: #27272f;
+  --color-border: #25252c;
+  --color-border-strong: #33333c;
+  --color-text: #f3f3f6;
+  --color-text-muted: #a6a6b2;
+  --color-text-subtle: #8a8a96;
+  --color-text-inverse: #0b0b0e;
+
+  --color-accent: #8b93fb;
+  --color-accent-hover: #a5adfc;
+  --color-accent-active: #c3c8fd;
+  --color-accent-contrast: #0b0b1c;
+  --color-accent-soft: rgb(139 147 251 / 0.14);
+  --color-accent-soft-text: #c3c8fd;
+
+  --color-success: #4ade80;
+  --color-success-soft: rgb(74 222 128 / 0.12);
+  --color-success-soft-text: #86efac;
+  --color-warning: #fbbf24;
+  --color-warning-soft: rgb(251 191 36 / 0.12);
+  --color-warning-soft-text: #fcd34d;
+  --color-danger: #f87171;
+  --color-danger-hover: #fca5a5;
+  --color-danger-contrast: #1c0a0a;
+  --color-danger-soft: rgb(248 113 113 / 0.12);
+  --color-danger-soft-text: #fca5a5;
+  --color-info: #38bdf8;
+  --color-info-soft: rgb(56 189 248 / 0.12);
+  --color-info-soft-text: #7dd3fc;
+
+  --color-focus: #a5adfc;
+  --color-backdrop: rgb(0 0 0 / 0.62);
+  --color-skeleton: #1c1c22;
+  --color-skeleton-shine: #26262e;
+  --color-tooltip-bg: #ececf1;
+  --color-tooltip-text: #131317;
+
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 14px 32px -6px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --shadow-xl: 0 24px 60px -12px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.05);
+}

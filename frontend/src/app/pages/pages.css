@@ -1,0 +1,111 @@
+/* Shared page scaffolding used by every routed screen. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-8) var(--space-12);
+}
+
+.page--centered {
+  justify-content: center;
+  min-height: 70dvh;
+}
+
+/* Generic content surface (bordered section). */
+.surface {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.surface__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.surface__title {
+  font-size: var(--text-md);
+}
+
+.surface__body {
+  padding: var(--space-5);
+}
+
+/* Coming-soon placeholder */
+.coming-soon {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.coming-soon__plan {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-8);
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+}
+
+.coming-soon__plan-title {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+.coming-soon__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+}
+
+.coming-soon__list li {
+  position: relative;
+  padding-left: var(--space-5);
+  color: var(--color-text);
+}
+
+.coming-soon__list li::before {
+  content: '';
+  position: absolute;
+  top: 0.55em;
+  left: var(--space-1);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+@media (max-width: 900px) {
+  .coming-soon {
+    grid-template-columns: 1fr;
+  }
+
+  .coming-soon__plan {
+    border-top: 1px solid var(--color-border);
+    border-left: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .page {
+    gap: var(--space-5);
+    padding: var(--space-5) var(--space-4) var(--space-10);
+  }
+
+  .coming-soon__plan {
+    padding: var(--space-6) var(--space-5);
+  }
+}

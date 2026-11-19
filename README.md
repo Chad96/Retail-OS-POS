@@ -30,7 +30,7 @@ retailos-pos/
 
 ## Prerequisites
 
-- Node.js 20+ and npm 10+
+- Node.js 22.22+ or 24.15+ (24 LTS recommended; the frontend test tooling requires it) and npm 10+
 - A Supabase project (or the Supabase CLI for local development) — required even in Phase 0 because the backend validates its presence at startup
 
 ## Setup

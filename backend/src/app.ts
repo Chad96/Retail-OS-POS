@@ -21,7 +21,7 @@ interface BuildAppOptions {
   logger: Logger;
   /** Database/auth access. Defaults to real Supabase clients built from `env`. */
   db?: DatabaseAccess;
-  /** Set false in tests that would otherwise trip the shared-IP rate limits. */
+  /** Overrides RATE_LIMIT_ENABLED; tests that would trip shared-IP limits set false. */
   rateLimit?: boolean;
 }
 
@@ -34,7 +34,7 @@ export async function buildApp({
   env,
   logger,
   db,
-  rateLimit: rateLimitEnabled = true,
+  rateLimit: rateLimitEnabled = env.RATE_LIMIT_ENABLED,
 }: BuildAppOptions): Promise<FastifyInstance> {
   // Widened to the default `FastifyServerOptions` (Logger = FastifyBaseLogger)
   // via this explicit annotation, rather than letting Fastify's generic be

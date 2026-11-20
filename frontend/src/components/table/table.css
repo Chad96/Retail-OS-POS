@@ -1,4 +1,8 @@
 .table-wrap {
+  /* Containing block for absolutely positioned descendants such as the
+     visually-hidden header text (.sr-only). Without it they escape the scroll
+     box and stretch the whole page sideways on phones. */
+  position: relative;
   width: 100%;
   overflow-x: auto;
   border: 1px solid var(--color-border);
@@ -84,6 +88,22 @@
 
 .align-end .table__sort {
   flex-direction: row-reverse;
+}
+
+/* A primary line with a quieter secondary line, for name/email style cells. */
+.person {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.person__name {
+  font-weight: var(--weight-medium);
+}
+
+.person__email {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
 
 .table__state-row > td {

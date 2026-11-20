@@ -50,7 +50,15 @@ export default [
     },
   },
   {
-    files: ['**/*.config.js', 'eslint.config.js', 'frontend/scripts/**/*.mjs', 'tests/e2e/**/*.js'],
+    // Playwright tests run in Node, but the functions passed to `page.evaluate`
+    // execute inside the browser, so both sets of globals are valid here.
+    files: ['tests/e2e/**/*.js'],
+    languageOptions: {
+      globals: { ...globals.node, ...globals.browser },
+    },
+  },
+  {
+    files: ['**/*.config.js', 'eslint.config.js', 'frontend/scripts/**/*.mjs'],
     languageOptions: {
       globals: { ...globals.node },
     },

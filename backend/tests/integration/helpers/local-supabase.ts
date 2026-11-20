@@ -121,6 +121,7 @@ export async function buildTestApp(local: LocalSupabase, options: { rateLimit?: 
     SUPABASE_ANON_KEY: local.anonKey,
     SUPABASE_SERVICE_ROLE_KEY: local.serviceKey,
     CORS_ORIGIN: 'http://localhost:5173',
+    RATE_LIMIT_ENABLED: true,
   };
   return buildApp({ env, logger: createLogger(env), rateLimit: options.rateLimit ?? false });
 }

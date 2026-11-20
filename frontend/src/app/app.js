@@ -3,8 +3,11 @@ import { createRouter } from '../core/router/router.js';
 import { createThemeController } from '../core/theme/theme.js';
 import { initConnectivityWatcher } from '../core/events/connectivity.js';
 import { createErrorState } from '../components/feedback/empty-state.js';
+import { configureApi } from '../core/api/client.js';
 import { createRouteProgress } from './components/route-progress.js';
+import { createRouteGuard } from './guards.js';
 import { createAppLayout } from './layouts/app-layout.js';
+import { createAuthLayout } from './layouts/auth-layout.js';
 import { createPosLayout } from './layouts/pos-layout.js';
 import { createSystemStatus } from './services/system-status.js';
 import { notFoundRoute, routes } from './routes.js';
@@ -15,6 +18,7 @@ const APP_NAME = 'RetailOS POS';
 const LAYOUTS = {
   app: createAppLayout,
   pos: createPosLayout,
+  auth: createAuthLayout,
 };
 
 /**
@@ -28,9 +32,14 @@ const LAYOUTS = {
  *      readers announce the new page
  *
  * @param {HTMLElement} root
- * @param {{ getHealth: () => Promise<{ uptimeSeconds: number }> }} deps
+ * @param {{
+ *   getHealth: () => Promise<{ uptimeSeconds: number }>,
+ *   auth: import('../core/auth/auth-store.js').AuthStore,
+ *   workspace: import('../core/auth/workspace-store.js').WorkspaceStore,
+ * }} deps
  */
 export function startApp(root, deps) {
+  const { auth, workspace } = deps;
   const theme = createThemeController();
   const status = createSystemStatus({
     getHealth: deps.getHealth,
@@ -39,7 +48,15 @@ export function startApp(root, deps) {
   status.start();
 
   /** @type {import('./page.js').AppServices} */
-  const services = { theme, status };
+  const services = { theme, status, auth, workspace };
+
+  // API calls carry the session token; the active business is only a request
+  // that the server verifies. A 401 means the session is gone: sign out.
+  configureApi({
+    getAccessToken: () => auth.getAccessToken(),
+    getBusinessId: () => workspace.getState().activeBusinessId,
+    onUnauthorized: () => void auth.signOut(),
+  });
 
   const progress = createRouteProgress();
   document.body.append(progress.el);
@@ -102,6 +119,7 @@ export function startApp(root, deps) {
   const router = createRouter({
     routes,
     notFound: notFoundRoute,
+    beforeEach: createRouteGuard({ auth, workspace }),
     onNavigateStart: () => progress.start(),
 
     async onRouteChange(resolved) {
@@ -116,6 +134,12 @@ export function startApp(root, deps) {
         router,
         services,
       });
+      // A page may redirect while rendering. If a newer navigation took over,
+      // this page is already torn down: run its cleanup now, don't register it.
+      if (router.current !== resolved) {
+        if (typeof cleanup === 'function') cleanup();
+        return;
+      }
       if (typeof cleanup === 'function') pageCleanup = cleanup;
       afterRender(outlet);
     },
@@ -138,6 +162,24 @@ export function startApp(root, deps) {
       );
       afterRender(outlet);
     },
+  });
+
+  // Session changes: forget the previous user's workspace and, when someone
+  // signs out (or the session expires) while using the app, return to sign-in.
+  /** @type {string | null} */
+  let lastUserId = null;
+  let wasSignedIn = false;
+  auth.subscribe((state) => {
+    const userId = state.user?.id ?? null;
+    if (userId !== lastUserId) workspace.clear();
+    lastUserId = userId;
+
+    if (state.status === 'signed-in') {
+      wasSignedIn = true;
+    } else if (state.status === 'signed-out' && wasSignedIn) {
+      wasSignedIn = false;
+      void router.navigate('/login', { replace: true });
+    }
   });
 
   void router.start();

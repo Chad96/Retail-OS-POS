@@ -4,10 +4,12 @@ import { createButton } from '../../components/button/button.js';
 import { icon } from '../../components/icon/icon.js';
 import { createDrawer } from '../../components/overlay/drawer.js';
 import { createBrand } from '../components/brand.js';
+import { createBranchSwitcher } from '../components/branch-switcher.js';
 import { createNavigation } from '../components/navigation.js';
 import { createSkipLink } from '../components/skip-link.js';
 import { createStatusIndicator } from '../components/status-indicator.js';
 import { createThemeMenu } from '../components/theme-menu.js';
+import { createUserMenu } from '../components/user-menu.js';
 import { routes } from '../routes.js';
 import './app-layout.css';
 
@@ -31,8 +33,25 @@ export function createAppLayout({ router, services }) {
 
   const isRail = () => sidebar.getBoundingClientRect().width < 120;
 
-  const sidebarNav = createNavigation({ routes, router, label: 'Primary', showTooltips: isRail });
-  const mobileNav = createNavigation({ routes, router, label: 'Primary (mobile)' });
+  // Only list screens the user's role can open. This tidies the menu; the route
+  // guard and the server are what actually enforce access.
+  const isVisible = (/** @type {import('../routes.js').AppRoute} */ route) =>
+    !route.permission || services.workspace.can(route.permission);
+
+  const sidebarNav = createNavigation({
+    routes,
+    router,
+    label: 'Primary',
+    isVisible,
+    showTooltips: isRail,
+  });
+  const mobileNav = createNavigation({ routes, router, label: 'Primary (mobile)', isVisible });
+
+  // The role can change (switching business, a manager editing your role).
+  const unsubscribeWorkspace = services.workspace.subscribe(() => {
+    sidebarNav.render();
+    mobileNav.render();
+  });
 
   const collapseButton = createButton({
     label: 'Collapse sidebar',
@@ -85,7 +104,13 @@ export function createAppLayout({ router, services }) {
 
   const breadcrumb = h('nav', { class: 'topbar__breadcrumb', 'aria-label': 'Breadcrumb' });
   const statusIndicator = createStatusIndicator(services.status);
+  const branchSwitcher = createBranchSwitcher(services.workspace);
   const themeMenu = createThemeMenu(services.theme);
+  const userMenu = createUserMenu({
+    auth: services.auth,
+    workspace: services.workspace,
+    router,
+  });
 
   const topbar = h(
     'header',
@@ -93,7 +118,14 @@ export function createAppLayout({ router, services }) {
     menuButton,
     h('div', { class: 'topbar__brand-mobile' }, createBrand({ compact: true })),
     breadcrumb,
-    h('div', { class: 'topbar__actions' }, statusIndicator.el, themeMenu.el),
+    h(
+      'div',
+      { class: 'topbar__actions' },
+      statusIndicator.el,
+      branchSwitcher.el,
+      themeMenu.el,
+      userMenu.el,
+    ),
   );
 
   const outlet = h('main', { class: 'app-outlet', id: 'main', tabindex: '-1' });
@@ -135,11 +167,14 @@ export function createAppLayout({ router, services }) {
       );
     },
     destroy() {
+      unsubscribeWorkspace();
       sidebarNav.destroy();
       mobileNav.destroy();
       mobileDrawer.destroy();
       statusIndicator.destroy();
+      branchSwitcher.destroy();
       themeMenu.destroy();
+      userMenu.destroy();
     },
   };
 }

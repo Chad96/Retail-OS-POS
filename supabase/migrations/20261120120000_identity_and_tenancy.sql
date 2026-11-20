@@ -295,6 +295,42 @@ as $$
   );
 $$;
 
+-- Can `p_actor` hand out this branch access? Someone with access to every
+-- branch can grant anything; someone restricted to specific branches may only
+-- grant branches they themselves hold (and never "all branches"), otherwise a
+-- branch-restricted manager could widen access beyond their own.
+create function private.actor_can_grant_branches(
+  p_actor uuid,
+  p_business_id uuid,
+  p_all_branches boolean,
+  p_branch_ids uuid[]
+) returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when exists (
+      select 1 from public.memberships m
+      where m.business_id = p_business_id and m.user_id = p_actor
+        and m.status = 'active' and m.all_branches
+    ) then true
+    when p_all_branches then false
+    else not exists (
+      select 1
+      from unnest(coalesce(p_branch_ids, '{}'::uuid[])) as wanted(branch_id)
+      where not exists (
+        select 1
+        from public.membership_branches mb
+        join public.memberships m on m.id = mb.membership_id
+        where m.business_id = p_business_id and m.user_id = p_actor
+          and m.status = 'active' and mb.branch_id = wanted.branch_id
+      )
+    )
+  end;
+$$;
+
 -- May the current user see this person's profile (name + email)? Only people
 -- who share a business with them AND only with employees.view there.
 create function private.can_view_profile(p_user_id uuid)
@@ -533,6 +569,10 @@ begin
     raise exception 'choose at least one branch' using errcode = 'RO004';
   end if;
 
+  if not private.actor_can_grant_branches(p_actor, p_business_id, p_all_branches, v_valid_branches) then
+    raise exception 'you can only give access to branches you have access to' using errcode = 'RO001';
+  end if;
+
   if exists (
     select 1 from public.memberships m join public.profiles p on p.id = m.user_id
     where m.business_id = p_business_id and lower(p.email) = v_email
@@ -677,6 +717,11 @@ begin
   end if;
 
   v_all_branches := coalesce(p_all_branches, v_target.all_branches);
+
+  if (p_branch_ids is not null or p_all_branches is not null)
+     and not private.actor_can_grant_branches(p_actor, p_business_id, v_all_branches, p_branch_ids) then
+    raise exception 'you can only give access to branches you have access to' using errcode = 'RO001';
+  end if;
 
   update public.memberships
     set role_id = v_new_role, status = v_new_status, all_branches = v_all_branches

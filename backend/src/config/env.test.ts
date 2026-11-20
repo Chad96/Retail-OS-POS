@@ -28,4 +28,22 @@ describe('loadEnv', () => {
     const env = loadEnv({ ...validEnv, PORT: '5000' });
     expect(env.PORT).toBe(5000);
   });
+
+  it('keeps rate limiting ON unless explicitly disabled', () => {
+    expect(loadEnv(validEnv).RATE_LIMIT_ENABLED).toBe(true);
+    _resetEnvCacheForTests();
+    expect(loadEnv({ ...validEnv, RATE_LIMIT_ENABLED: 'true' }).RATE_LIMIT_ENABLED).toBe(true);
+    _resetEnvCacheForTests();
+    expect(loadEnv({ ...validEnv, RATE_LIMIT_ENABLED: 'false' }).RATE_LIMIT_ENABLED).toBe(false);
+  });
+
+  it('rejects ambiguous rate limit values rather than guessing', () => {
+    expect(() => loadEnv({ ...validEnv, RATE_LIMIT_ENABLED: 'off' })).toThrowError(
+      /RATE_LIMIT_ENABLED/,
+    );
+    _resetEnvCacheForTests();
+    expect(() => loadEnv({ ...validEnv, RATE_LIMIT_ENABLED: '0' })).toThrowError(
+      /RATE_LIMIT_ENABLED/,
+    );
+  });
 });

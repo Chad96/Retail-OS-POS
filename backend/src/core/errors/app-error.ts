@@ -41,6 +41,13 @@ export class NotFoundError extends AppError {
   }
 }
 
+/** A dependency (e.g. the auth service) is temporarily unavailable. Clients may retry. */
+export class ServiceUnavailableError extends AppError {
+  constructor(message = 'The service is temporarily unavailable. Please try again.') {
+    super(message, 503, 'SERVICE_UNAVAILABLE');
+  }
+}
+
 export class ConflictError extends AppError {
   constructor(message = 'Request conflicts with current state', details?: unknown) {
     super(message, 409, 'CONFLICT', details);

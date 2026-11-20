@@ -1,16 +1,17 @@
-# Supabase CLI project configuration.
+# Supabase CLI project configuration for LOCAL development and tests.
 #
-# This is a Phase 0 placeholder so the expected file exists in version
-# control. Run `supabase init` only if you need the CLI to regenerate this
-# file with its full default contents, or `supabase link --project-ref
-# <ref>` to connect to a real hosted project. No schema exists yet -
-# migrations start in Phase 2 (identity/RLS) and Phase 3 (products/inventory).
+# `supabase start` / `supabase db reset` read this file. It does NOT configure
+# the hosted project: Auth settings there (email confirmation, password length,
+# site URL) live in the Supabase dashboard - see docs/deployment/README.md.
+# Anything not listed here uses the CLI's defaults.
 
 project_id = "retailos-pos"
 
 [api]
 enabled = true
 port = 54321
+# Only `public` is exposed over the API. Helper functions live in the
+# `private` schema precisely so browsers can never call them.
 schemas = ["public"]
 
 [db]
@@ -23,3 +24,17 @@ port = 54323
 [auth]
 enabled = true
 site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173"]
+# Matches the frontend sign-up form. Raise this together with that form.
+minimum_password_length = 8
+
+[auth.rate_limit]
+# Local-only: automated tests sign many accounts in and out from one IP. The
+# hosted project keeps Supabase's own (much stricter) defaults.
+sign_in_sign_ups = 1000
+
+[auth.email]
+enable_signup = true
+# Off locally so sign-up works without an email server. Turn ON for production
+# once transactional email (e.g. Resend) is configured.
+enable_confirmations = false

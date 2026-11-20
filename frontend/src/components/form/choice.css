@@ -1,0 +1,99 @@
+.choice-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice-group__legend {
+  margin-bottom: var(--space-1-5);
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.choice {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2-5);
+  padding: var(--space-1) 0;
+  cursor: pointer;
+}
+
+.choice.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.choice__input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.choice__mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 1px;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.choice__input[type='radio'] + .choice__mark {
+  border-radius: 50%;
+}
+
+.choice:hover .choice__input:not(:disabled) + .choice__mark {
+  border-color: var(--color-text-subtle);
+}
+
+.choice__input:checked + .choice__mark {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+/* Tick (checkbox) */
+.choice__input[type='checkbox']:checked + .choice__mark::after {
+  content: '';
+  width: 0.3rem;
+  height: 0.55rem;
+  margin-top: -2px;
+  border: solid var(--color-accent-contrast);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* Dot (radio) */
+.choice__input[type='radio']:checked + .choice__mark::after {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--color-accent-contrast);
+}
+
+.choice__input:focus-visible + .choice__mark {
+  box-shadow: var(--focus-ring);
+}
+
+.choice__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.choice__description {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}

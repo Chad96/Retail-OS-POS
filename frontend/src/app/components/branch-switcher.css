@@ -1,0 +1,11 @@
+.branch-switcher .btn__label {
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .branch-switcher .btn__label {
+    display: none;
+  }
+}

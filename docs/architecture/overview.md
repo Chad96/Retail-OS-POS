@@ -33,7 +33,17 @@ Rules:
 - `src/app.ts` / `src/server.ts` — `buildApp()` assembles the Fastify instance (plugins, error handler, routes) without binding a port, so tests can use `app.inject()`; `server.ts` is the actual process entrypoint with graceful shutdown on SIGINT/SIGTERM.
 - `src/plugins/health.plugin.ts` — unauthenticated `GET /health` liveness probe.
 
-Directories that exist but are intentionally empty placeholders until their phase (`core/db`, `core/middleware`, `core/security`, `modules`, `integrations/{printers,barcode,payments}`) carry a `.gitkeep` explaining why.
+## Backend core added in Phase 2
+
+- `src/core/context.ts` — `DatabaseAccess` (service client, per-user client, token verification) injected into `buildApp`, so tests can supply their own.
+- `src/core/auth/` — `auth-guards.ts` (`authenticate`, `authorize(permission)` route guards), `membership-resolver.ts` (server-side membership/permission lookup), `token-errors.ts` (bad token → 401 vs auth outage → 503).
+- `src/core/db/db-errors.ts` — maps database errors (including the custom `RO001`–`RO004` codes) to application errors.
+- `src/core/audit/audit.ts`, `src/core/security/tokens.ts` — audit entries; invitation token generation and hashing.
+- `src/modules/{me,businesses,branches,employees}/` — feature modules (routes, controller/service/repository/schema), registered under `/v1` in `app.ts`.
+
+Details, flows and rules: [auth-and-tenancy.md](./auth-and-tenancy.md).
+
+Directories that exist but are intentionally empty placeholders until their phase (`core/middleware`, `integrations/{printers,barcode,payments}`) carry a `.gitkeep` explaining why.
 
 ## Frontend
 
@@ -50,4 +60,4 @@ Module folders under `src/modules/*` without a page file are still empty scaffol
 
 ## Database
 
-No schema or migrations exist yet. `supabase/migrations/` is empty; `supabase/config.toml` and `supabase/seed.sql` are placeholders. Schema work starts in Phase 2 (identity/RLS) and continues in Phase 3 (products/inventory). See the master prompt's database-domain table for the planned entities.
+The schema is defined only by SQL migrations in `supabase/migrations/`. Phase 2 added identity and tenancy (profiles, businesses, branches, roles and permissions, memberships, invitations, audit log) with Row Level Security. See [../database/README.md](../database/README.md) for the ERD and policies and [auth-and-tenancy.md](./auth-and-tenancy.md) for how requests are authorised. Products and inventory arrive in Phase 3. See the master prompt's database-domain table for the planned entities.

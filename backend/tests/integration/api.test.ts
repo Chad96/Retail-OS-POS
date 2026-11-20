@@ -694,6 +694,50 @@ describe('HTTP API', () => {
     });
   });
 
+  describe('branch scoping of managers', () => {
+    it('stops a branch-restricted manager granting access beyond their own branches', async () => {
+      const second = await call('POST', '/v1/branches', {
+        token: alice.token,
+        business: businessA,
+        body: { name: 'Restricted Second', code: 'RS2' },
+      });
+      expect(second.status).toBe(201);
+
+      const restricted = await createTestUser(local, 'restricted');
+      await joinBusinessA(restricted, 'manager', { allBranches: false, branchIds: [branchA1] });
+      const grantee = await createTestUser(local, 'grantee');
+
+      const invite = (extra: Record<string, unknown>) =>
+        call('POST', '/v1/invitations', {
+          token: restricted.token,
+          business: businessA,
+          body: { email: grantee.email, roleId: roles.cashier, ...extra },
+        });
+
+      // Cannot hand out "all branches", a branch they lack, or a mix including one.
+      expect((await invite({ allBranches: true })).status).toBe(403);
+      expect((await invite({ allBranches: false, branchIds: [second.json.id] })).status).toBe(403);
+      expect(
+        (await invite({ allBranches: false, branchIds: [branchA1, second.json.id] })).status,
+      ).toBe(403);
+      // Can hand out exactly what they hold.
+      expect((await invite({ allBranches: false, branchIds: [branchA1] })).status).toBe(201);
+
+      // The same rule applies when editing an existing employee.
+      const colleague = await createTestUser(local, 'colleague');
+      const colleagueMembership = await joinBusinessA(colleague, 'cashier');
+      const edit = (body: Record<string, unknown>, token = restricted.token) =>
+        call('PATCH', `/v1/employees/${colleagueMembership}`, { token, business: businessA, body });
+
+      expect((await edit({ allBranches: true })).status).toBe(403);
+      expect((await edit({ allBranches: false, branchIds: [second.json.id] })).status).toBe(403);
+      expect((await edit({ allBranches: false, branchIds: [branchA1] })).status).toBe(204);
+
+      // An owner (access to every branch) is not restricted.
+      expect((await edit({ allBranches: true }, alice.token)).status).toBe(204);
+    });
+  });
+
   describe('audit trail', () => {
     it('records who did what, without secrets', async () => {
       const { data } = await service

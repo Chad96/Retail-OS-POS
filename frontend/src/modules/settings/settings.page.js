@@ -4,6 +4,7 @@ import { createTabs } from '../../components/tabs/tabs.js';
 import { createEmptyState } from '../../components/feedback/empty-state.js';
 import { icon } from '../../components/icon/icon.js';
 import { toast } from '../../components/toast/toast.js';
+import { createBusinessSection } from './business-section.js';
 import './settings.css';
 
 const TAB_PARAM = 'tab';
@@ -37,12 +38,7 @@ export default {
           id: 'business',
           label: 'Business',
           icon: 'store',
-          render: () =>
-            placeholder(
-              'store',
-              'Business details',
-              'Business name, VAT registration, branches and invoice numbering are configured here from Phase 2.',
-            ),
+          render: () => createBusinessSection({ workspace: ctx.services.workspace }),
         },
         {
           id: 'hardware',

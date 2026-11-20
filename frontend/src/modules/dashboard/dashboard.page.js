@@ -19,7 +19,7 @@ export default {
         { class: 'page' },
         createPageHeader({
           title: 'Dashboard',
-          description: 'An overview of this device and your store.',
+          description: workspaceSummary(ctx.services.workspace),
           actions: createButton({
             label: 'Open till',
             href: '/pos',
@@ -52,6 +52,16 @@ export default {
     return statusPanel.destroy;
   },
 };
+
+/** @param {import('../../core/auth/workspace-store.js').WorkspaceStore} workspace */
+function workspaceSummary(workspace) {
+  const membership = workspace.getActiveMembership();
+  const firstName = workspace.getState().profile?.fullName.split(' ')[0];
+  const greeting = firstName ? `Welcome, ${firstName}.` : 'Welcome.';
+  return membership
+    ? `${greeting} You are ${membership.role.name.toLowerCase() === 'owner' ? 'the' : 'a'} ${membership.role.name.toLowerCase()} at ${membership.businessName}.`
+    : greeting;
+}
 
 /**
  * @param {string} id

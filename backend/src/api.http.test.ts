@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
 import type { Env } from './config/env.js';
 import type { DatabaseAccess } from './core/context.js';
+import { ServiceUnavailableError } from './core/errors/app-error.js';
 import { createLogger } from './core/logging/logger.js';
 
 const env: Env = {
@@ -14,6 +15,7 @@ const env: Env = {
   SUPABASE_ANON_KEY: 'anon-key',
   SUPABASE_SERVICE_ROLE_KEY: 'service-role-key',
   CORS_ORIGIN: 'http://localhost:5173',
+  RATE_LIMIT_ENABLED: true,
 };
 
 /**
@@ -50,6 +52,25 @@ describe('HTTP edge behaviour (no database)', () => {
       const res = await app.inject({ method: 'GET', url: '/v1/me', headers });
       expect(res.statusCode).toBe(401);
       expect(res.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } });
+    });
+
+    it('answers 503, never 401, when the auth service is down (so clients do not sign users out)', async () => {
+      const outageDb: DatabaseAccess = {
+        ...fakeDb,
+        verifyAccessToken: async () => {
+          throw new ServiceUnavailableError();
+        },
+      };
+      const outageApp = await buildApp({
+        env,
+        logger: createLogger(env),
+        db: outageDb,
+        rateLimit: false,
+      });
+      const res = await outageApp.inject({ method: 'GET', url: '/v1/me', headers: auth });
+      expect(res.statusCode).toBe(503);
+      expect(res.json()).toMatchObject({ error: { code: 'SERVICE_UNAVAILABLE' } });
+      await outageApp.close();
     });
 
     it.each([

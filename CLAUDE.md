@@ -14,8 +14,15 @@ Full specification: [docs/CLAUDE_MASTER_PROMPT.md](docs/CLAUDE_MASTER_PROMPT.md)
 
 ## Current status
 
-Phase 0 (foundation) complete. Phase 1 (design system, app shell, routing, components, themes) implemented on branch `phase-1/ui-foundation`, pending review. See [docs/architecture/overview.md](docs/architecture/overview.md), [docs/architecture/frontend.md](docs/architecture/frontend.md) and [docs/architecture/pwa-foundation.md](docs/architecture/pwa-foundation.md) for what exists and what is deliberately deferred.
+Phases 0 (foundation) and 1 (design system, app shell, components) are merged to `main`. Phase 2 (accounts, businesses, branches, employees, roles, RLS) is implemented on branch `phase-2/auth-tenancy`, pending review. See [docs/architecture/overview.md](docs/architecture/overview.md), [docs/architecture/auth-and-tenancy.md](docs/architecture/auth-and-tenancy.md), [docs/architecture/frontend.md](docs/architecture/frontend.md), [docs/database/README.md](docs/database/README.md) and [docs/architecture/pwa-foundation.md](docs/architecture/pwa-foundation.md) for what exists and what is deliberately deferred.
 
-Frontend conventions: build DOM with `h()` (never `innerHTML` with dynamic data); use design tokens from `frontend/src/styles/tokens.css`; screens for later phases show an honest "arrives in Phase N" page, never mock data.
+Frontend conventions: build DOM with `h()` (never `innerHTML` with dynamic data); use design tokens from `frontend/src/styles/tokens.css`; screens for later phases show an honest "arrives in Phase N" page, never mock data. Frontend permission checks (`workspace.can`, route guards) only shape the UI — the backend is the authority.
 
-Tooling note: if Vitest/Vite fail with "Cannot find native binding" (rolldown), the lockfile lost its optional platform packages (npm bug npm/cli#4828). Fix by deleting `node_modules` + `package-lock.json` and running `npm install` once at the root.
+Tenancy conventions (details in docs/architecture/auth-and-tenancy.md): every tenant table has `business_id`, composite `(id, business_id)` foreign keys, RLS enabled, `select`-only grants to `authenticated`, and a tenant-isolation test. Browsers never write directly. Guard backend routes with `guards.authorize('permission')`; read through `ctx.db.forUser(token)`, write through the service client scoped by the verified `business.businessId`, and record an audit entry. Schema changes are new migrations only — never edit an applied migration or the hosted database by hand, and never `supabase db push` to the hosted project without the user's explicit go-ahead.
+
+Testing: `npm test` (unit, no Docker); `npm run test:integration` and `npm run test:e2e` need `npm run db:start` (local Supabase in Docker) and never touch the hosted project.
+
+Tooling notes:
+- **Stop any running dev servers (`npm run dev`) before `npm install`.** On Windows they lock files in `node_modules`, and npm half-completes the install.
+- If Vitest/Vite fail with "Cannot find native binding" (rolldown), the lockfile lost its optional platform packages (npm bug npm/cli#4828). Fix by stopping dev servers, deleting `node_modules` + `package-lock.json`, and running `npm install` once at the root. Check `package-lock.json` still lists the `@rolldown/binding-*` entries afterwards. Adding a dependency with `npm install --workspace=…` triggers the same bug: edit `package.json` by hand, then do the clean reinstall.
+- Secrets: never ask for or accept keys in chat; they belong in the git-ignored `.env` files. Rotate any key that was pasted anywhere.

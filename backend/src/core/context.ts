@@ -6,6 +6,8 @@ import {
   createUserScopedClient,
 } from '../integrations/supabase/client.js';
 import type { AuthUser } from './auth/auth.types.js';
+import { classifyAuthError } from './auth/token-errors.js';
+import { ServiceUnavailableError } from './errors/app-error.js';
 
 /**
  * Everything a module needs to talk to the database and verify callers.
@@ -38,7 +40,14 @@ export function createDatabaseAccess(env: Env): DatabaseAccess {
     forUser: (accessToken) => createUserScopedClient(env, accessToken),
     async verifyAccessToken(accessToken) {
       const { data, error } = await verifier.auth.getUser(accessToken);
-      if (error || !data.user) {
+      if (error) {
+        // A bad token means "sign in again" (401); an auth outage must not.
+        if (classifyAuthError(error) === 'unavailable') {
+          throw new ServiceUnavailableError();
+        }
+        return null;
+      }
+      if (!data.user) {
         return null;
       }
       return { id: data.user.id, email: data.user.email ?? null };

@@ -31,6 +31,8 @@ export function createAuthGuards(ctx: AppContext) {
       throw new UnauthorizedError();
     }
 
+    // Throws ServiceUnavailableError (503) when the auth service itself is down,
+    // so a temporary outage is never mistaken for an expired session.
     const user = await ctx.db.verifyAccessToken(match[1]);
     if (!user) {
       throw new UnauthorizedError('Your session is invalid or has expired');

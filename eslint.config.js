@@ -28,6 +28,12 @@ export default [
     },
   },
   {
+    // Integration tests assert on parsed JSON responses; typing each payload
+    // would add noise without protecting anything.
+    files: ['backend/tests/**/*.ts'],
+    rules: { '@typescript-eslint/no-explicit-any': 'off' },
+  },
+  {
     files: ['frontend/**/*.js'],
     languageOptions: {
       ecmaVersion: 2022,

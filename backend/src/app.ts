@@ -1,17 +1,28 @@
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
 import sensible from '@fastify/sensible';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { Env } from './config/env.js';
+import { createAuthGuards } from './core/auth/auth-guards.js';
+import { createDatabaseAccess, type AppContext, type DatabaseAccess } from './core/context.js';
 import { registerErrorHandler } from './core/errors/error-handler.js';
 import type { Logger } from './core/logging/logger.js';
+import { branchesRoutes } from './modules/branches/branches.routes.js';
+import { businessesRoutes } from './modules/businesses/businesses.routes.js';
+import { employeesRoutes } from './modules/employees/employees.routes.js';
+import { meRoutes } from './modules/me/me.routes.js';
 import { healthPlugin } from './plugins/health.plugin.js';
 
 interface BuildAppOptions {
   env: Env;
   logger: Logger;
+  /** Database/auth access. Defaults to real Supabase clients built from `env`. */
+  db?: DatabaseAccess;
+  /** Set false in tests that would otherwise trip the shared-IP rate limits. */
+  rateLimit?: boolean;
 }
 
 /**
@@ -19,7 +30,12 @@ interface BuildAppOptions {
  * listener. Kept separate from server.ts so integration tests can build an
  * app instance via `app.inject()` without binding a real port.
  */
-export async function buildApp({ env, logger }: BuildAppOptions): Promise<FastifyInstance> {
+export async function buildApp({
+  env,
+  logger,
+  db,
+  rateLimit: rateLimitEnabled = true,
+}: BuildAppOptions): Promise<FastifyInstance> {
   // Widened to the default `FastifyServerOptions` (Logger = FastifyBaseLogger)
   // via this explicit annotation, rather than letting Fastify's generic be
   // inferred from our concrete pino instance - otherwise the resulting
@@ -29,15 +45,29 @@ export async function buildApp({ env, logger }: BuildAppOptions): Promise<Fastif
   const app = Fastify(fastifyOptions);
 
   await app.register(helmet);
-  await app.register(cors, { origin: env.CORS_ORIGIN.split(',').map((origin) => origin.trim()) });
+  await app.register(cors, {
+    origin: env.CORS_ORIGIN.split(',').map((origin) => origin.trim()),
+    // The browser must be allowed to send the active-business header.
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Business-Id'],
+  });
   await app.register(sensible);
+
+  if (rateLimitEnabled) {
+    // Generous global ceiling; sensitive routes set tighter limits via
+    // `config.rateLimit`. Counted per client IP (see Phase 11 note on
+    // trustProxy for production behind a load balancer).
+    await app.register(rateLimit, { global: true, max: 600, timeWindow: '1 minute' });
+  }
 
   await app.register(swagger, {
     openapi: {
       info: {
         title: 'RetailOS POS API',
         description: 'Backend API for the RetailOS POS platform.',
-        version: '0.1.0',
+        version: '0.2.0',
+      },
+      components: {
+        securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer' } },
       },
     },
   });
@@ -45,7 +75,20 @@ export async function buildApp({ env, logger }: BuildAppOptions): Promise<Fastif
 
   registerErrorHandler(app);
 
+  const ctx: AppContext = { env, db: db ?? createDatabaseAccess(env) };
+  const guards = createAuthGuards(ctx);
+
   await app.register(healthPlugin);
+
+  await app.register(
+    async (v1) => {
+      await v1.register(meRoutes, { ctx, guards });
+      await v1.register(businessesRoutes, { ctx, guards });
+      await v1.register(branchesRoutes, { ctx, guards });
+      await v1.register(employeesRoutes, { ctx, guards });
+    },
+    { prefix: '/v1' },
+  );
 
   return app;
 }

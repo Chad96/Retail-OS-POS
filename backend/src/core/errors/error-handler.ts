@@ -56,6 +56,23 @@ export function registerErrorHandler(app: FastifyInstance): void {
         return;
       }
 
+      // Other client errors raised by Fastify or its plugins (malformed JSON
+      // body, payload too large, rate limit exceeded, unsupported media type).
+      // Their statusCode is a deliberate 4xx and their message is safe to show.
+      const clientStatus = fastifyError.statusCode;
+      if (typeof clientStatus === 'number' && clientStatus >= 400 && clientStatus < 500) {
+        request.log.warn({ err: fastifyError }, 'client error');
+        const code =
+          clientStatus === 429
+            ? 'RATE_LIMITED'
+            : clientStatus === 413
+              ? 'PAYLOAD_TOO_LARGE'
+              : 'BAD_REQUEST';
+        const body: ErrorResponseBody = { error: { code, message: fastifyError.message } };
+        reply.status(clientStatus).send(body);
+        return;
+      }
+
       request.log.error({ err: error }, 'unhandled error');
       const body: ErrorResponseBody = {
         error: { code: 'INTERNAL_SERVER_ERROR', message: 'An unexpected error occurred' },

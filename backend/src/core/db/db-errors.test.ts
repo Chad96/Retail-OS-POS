@@ -37,6 +37,31 @@ describe('mapDbError()', () => {
     expect(mapped.message).not.toContain('branches_business_id_code_key');
   });
 
+  it.each([
+    ['duplicate key value violates unique constraint "product_variants_business_sku_key"', /SKU/],
+    ['duplicate key value violates unique constraint "barcodes_business_code_key"', /barcode/],
+    ['duplicate key value violates unique constraint "categories_business_name_key"', /category/],
+    [
+      'duplicate key value violates unique constraint "tax_categories_business_name_key"',
+      /VAT category/,
+    ],
+    ['duplicate key value violates unique constraint "branches_business_id_code_key"', /branch/i],
+    ['duplicate key value violates unique constraint "something_else_key"', /already in use/],
+  ])('words unique violations helpfully without leaking index names (%s)', (message, expected) => {
+    const mapped = mapDbError({ code: '23505', message });
+    expect(mapped).toBeInstanceOf(ConflictError);
+    expect(mapped.message).toMatch(expected);
+    expect(mapped.message).not.toMatch(/_key|constraint|business_/);
+  });
+
+  it('picks the most specific wording when one index name contains another', () => {
+    const mapped = mapDbError({
+      code: '23505',
+      message: 'unique constraint "tax_categories_business_name_key"',
+    });
+    expect(mapped.message).toBe('A VAT category with that name already exists');
+  });
+
   it('turns unknown database failures into a plain Error (becomes a generic 500)', () => {
     const mapped = mapDbError({ code: 'XX000', message: 'internal detail' });
     expect(mapped).not.toBeInstanceOf(AppError);

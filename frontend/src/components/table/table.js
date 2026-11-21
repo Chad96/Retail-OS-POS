@@ -54,6 +54,7 @@ export function createTable(options) {
   let status = options.loading ? 'loading' : 'ready';
   /** @type {{ title?: string, description?: string, onRetry?: () => void } | null} */
   let errorInfo = null;
+  let emptyInfo = options.empty;
 
   const headRow = h('tr');
   const tbody = h('tbody');
@@ -170,10 +171,10 @@ export function createTable(options) {
       tbody.replaceChildren(
         fullWidthRow(
           createEmptyState({
-            title: options.empty?.title ?? 'No results',
-            description: options.empty?.description,
-            icon: options.empty?.icon ?? 'inbox',
-            actions: options.empty?.actions,
+            title: emptyInfo?.title ?? 'No results',
+            description: emptyInfo?.description,
+            icon: emptyInfo?.icon ?? 'inbox',
+            actions: emptyInfo?.actions,
             compact: true,
           }),
         ),
@@ -234,6 +235,15 @@ export function createTable(options) {
     setSort(nextSort) {
       sort = nextSort;
       renderHead();
+    },
+    /**
+     * Changes what an empty table says (e.g. "no products yet" versus
+     * "nothing matches your search"). Takes effect the next time rows are set.
+     *
+     * @param {typeof emptyInfo} next
+     */
+    setEmpty(next) {
+      emptyInfo = next;
     },
   };
 }

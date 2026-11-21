@@ -689,7 +689,7 @@ describe('HTTP API', () => {
     it('reports role permissions', async () => {
       const res = await call('GET', '/v1/roles', { token: alice.token, business: businessA });
       const cashier = res.json.find((r: any) => r.key === 'cashier');
-      expect(cashier.permissions).toEqual(['branches.view', 'business.view']);
+      expect(cashier.permissions).toEqual(['branches.view', 'business.view', 'products.view']);
       expect(res.json.map((r: any) => r.key).sort()).toEqual(['cashier', 'manager', 'owner']);
     });
   });

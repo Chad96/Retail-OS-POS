@@ -83,6 +83,21 @@ describe('HTTP edge behaviour (no database)', () => {
       ['POST', '/v1/invitations'],
       ['POST', '/v1/invitations/accept'],
       ['POST', '/v1/businesses'],
+      ['GET', '/v1/categories'],
+      ['POST', '/v1/categories'],
+      ['PATCH', '/v1/categories/3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
+      ['GET', '/v1/tax-categories'],
+      ['POST', '/v1/tax-categories'],
+      ['POST', '/v1/tax-categories/3f2504e0-4f89-41d3-9a0c-0305e82c3301/rates'],
+      ['GET', '/v1/products'],
+      ['GET', '/v1/products/3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
+      ['POST', '/v1/products'],
+      ['PATCH', '/v1/products/3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
+      ['POST', '/v1/products/3f2504e0-4f89-41d3-9a0c-0305e82c3301/variants'],
+      ['GET', '/v1/variants/lookup?code=123'],
+      ['PATCH', '/v1/variants/3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
+      ['POST', '/v1/variants/3f2504e0-4f89-41d3-9a0c-0305e82c3301/barcodes'],
+      ['DELETE', '/v1/barcodes/3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
     ] as const)('protects %s %s', async (method, url) => {
       const res = await app.inject({ method, url, payload: method === 'GET' ? undefined : {} });
       expect(res.statusCode).toBe(401);

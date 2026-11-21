@@ -23,6 +23,19 @@ All endpoints except `/health` require `Authorization: Bearer <Supabase access t
 | `POST /v1/invitations` | business, `employees.manage` | Invite by email; returns the one-time token once. Rate limited |
 | `DELETE /v1/invitations/:invitationId` | business, `employees.manage` | Cancel a pending invitation |
 | `POST /v1/invitations/accept` | token | Redeem an invitation addressed to the caller's email. Rate limited |
+| `GET /v1/categories` | business, `products.view` | Product categories (`?includeArchived=true` to include archived) |
+| `POST /v1/categories`, `PATCH /v1/categories/:categoryId` | business, `products.manage` | Add, rename, archive or restore a category |
+| `GET /v1/tax-categories` | business, `products.view` | VAT categories with today's rate and rate history |
+| `POST /v1/tax-categories` | business, `business.manage` | New VAT category with its first rate |
+| `POST /v1/tax-categories/:taxCategoryId/rates` | business, `business.manage` | Add a new dated rate (earlier rates are never changed) |
+| `GET /v1/products` | business, `products.view` | Search (name, SKU, barcode), filter by category/status, paginate. Cost prices only with `products.view_costs` |
+| `GET /v1/products/:productId` | business, `products.view` | One product with variants, barcodes and the VAT inside each price |
+| `POST /v1/products` | business, `products.manage` | Create a product with its default variant, price and barcodes |
+| `PATCH /v1/products/:productId` | business, `products.manage` | Edit details, archive or restore |
+| `POST /v1/products/:productId/variants` | business, `products.manage` | Add a variant |
+| `GET /v1/variants/lookup?code=` | business, `products.view` | Find a sellable variant by exact barcode or SKU (used by the till from Phase 4) |
+| `PATCH /v1/variants/:variantId` | business, `products.manage` | Edit name, SKU, price, activity; changing cost needs `products.view_costs` |
+| `POST /v1/variants/:variantId/barcodes`, `DELETE /v1/barcodes/:barcodeId` | business, `products.manage` | Add or remove a barcode (unique per business) |
 
 ## Adding endpoints
 

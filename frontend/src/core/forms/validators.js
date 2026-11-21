@@ -48,6 +48,32 @@ export function validateBranchCode(value) {
   return null;
 }
 
+const SKU_PATTERN = /^[A-Za-z0-9._/-]{1,40}$/;
+const BARCODE_PATTERN = /^[A-Za-z0-9._-]{3,64}$/;
+
+/** @param {string} value */
+export function validateSku(value) {
+  const trimmed = value.trim();
+  if (!trimmed) return 'Enter a SKU: your own short code for this item.';
+  if (!SKU_PATTERN.test(trimmed)) {
+    return 'Use up to 40 letters, numbers or . _ / - (no spaces).';
+  }
+  return null;
+}
+
+/**
+ * Barcodes are optional: empty is fine, otherwise 3-64 letters, numbers or . _ -
+ * @param {string} value
+ */
+export function validateBarcode(value) {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (!BARCODE_PATTERN.test(trimmed)) {
+    return 'Use 3-64 letters, numbers or . _ - (no spaces).';
+  }
+  return null;
+}
+
 /** Optional VAT number: empty is fine, otherwise 4-20 characters. */
 export function validateOptionalVat(/** @type {string} */ value) {
   const trimmed = value.trim();

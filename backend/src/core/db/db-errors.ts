@@ -33,7 +33,7 @@ export function mapDbError(error: DbErrorLike): AppError | Error {
     case 'RO004':
       return new ValidationError(error.message);
     case '23505':
-      return new ConflictError('That value is already in use');
+      return new ConflictError(friendlyUniqueMessage(error.message));
     case '23514':
     case '22001':
     case '22P02':
@@ -45,6 +45,27 @@ export function mapDbError(error: DbErrorLike): AppError | Error {
         `Database error${error.code ? ` (${error.code})` : ''}: ${error.message ?? 'unknown'}`,
       );
   }
+}
+
+/**
+ * Turns a unique-index violation into a message users can act on. Only the
+ * (internal) index name is read, to choose the wording; it is never shown.
+ * Order matters: more specific names must come before the ones they contain.
+ */
+const UNIQUE_MESSAGES: Array<[indexName: string, message: string]> = [
+  ['product_variants_business_sku', 'That SKU is already used by another item'],
+  ['barcodes_business_code', 'That barcode is already assigned to another item'],
+  ['tax_categories_business_name', 'A VAT category with that name already exists'],
+  ['categories_business_name', 'A category with that name already exists'],
+  ['branches_business_id_code', 'Another branch already uses this code'],
+];
+
+export function friendlyUniqueMessage(databaseMessage: string | undefined): string {
+  const text = databaseMessage ?? '';
+  for (const [indexName, message] of UNIQUE_MESSAGES) {
+    if (text.includes(indexName)) return message;
+  }
+  return 'That value is already in use';
 }
 
 /** Throws the mapped application error when a Supabase call failed. */

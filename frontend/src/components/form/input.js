@@ -18,6 +18,7 @@ import { createField } from './field.js';
  *   readOnly?: boolean,
  *   hideLabel?: boolean,
  *   icon?: import('../icon/icon.js').IconName,
+ *   prefix?: string,
  *   size?: 'md' | 'lg',
  *   autocomplete?: string,
  *   inputMode?: string,
@@ -51,10 +52,17 @@ export function createInput(options) {
       class: [
         'input',
         `input--${options.size ?? 'md'}`,
-        { 'input--with-icon': options.icon, 'is-disabled': options.disabled },
+        {
+          'input--with-icon': options.icon,
+          'input--with-prefix': options.prefix,
+          'is-disabled': options.disabled,
+        },
       ],
     },
     options.icon ? h('span', { class: 'input__icon' }, icon(options.icon, { size: 16 })) : null,
+    options.prefix
+      ? h('span', { class: 'input__prefix', 'aria-hidden': 'true' }, options.prefix)
+      : null,
     input,
   );
 

@@ -5,7 +5,9 @@ import {
   validateBranchCode,
   validateEmail,
   validateNewPassword,
+  validateBarcode,
   validateOptionalVat,
+  validateSku,
   validateText,
 } from './validators.js';
 
@@ -40,6 +42,24 @@ describe('validators', () => {
     }
     for (const good of ['MAIN', 'jhb-01', 'AB', 'A1-B2-C3-D4-5']) {
       expect(validateBranchCode(good.slice(0, 12)), good).toBeNull();
+    }
+  });
+
+  it('validates SKUs the same way the database does', () => {
+    for (const bad of ['', '   ', 'has space', 'x'.repeat(41), "bad'sku", 'a;b']) {
+      expect(validateSku(bad), JSON.stringify(bad)).not.toBeNull();
+    }
+    for (const good of ['A', 'TEA-080', ' a.b_c/d-e ', 'x'.repeat(40)]) {
+      expect(validateSku(good), good).toBeNull();
+    }
+  });
+
+  it('treats barcodes as optional but format-checked', () => {
+    expect(validateBarcode('')).toBeNull();
+    expect(validateBarcode('   ')).toBeNull();
+    expect(validateBarcode('6001234567890')).toBeNull();
+    for (const bad of ['ab', 'has space', 'x'.repeat(65), '6001;DROP']) {
+      expect(validateBarcode(bad), bad).not.toBeNull();
     }
   });
 

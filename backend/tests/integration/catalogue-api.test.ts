@@ -741,7 +741,7 @@ describe('catalogue API', () => {
       expect(bySku.json.variant.id).toBe(made.variantId);
     });
 
-    it('answers 404 for unknown codes, and never reveals another businessâ€™s items', async () => {
+    it('answers 404 for unknown codes, and never reveals items of another business', async () => {
       await makeProduct({ sku: 'ONLY-A', barcodes: ['6002222000018'] });
       expect((await asOwner('GET', '/v1/variants/lookup?code=0000000000000')).status).toBe(404);
       expect((await asRival('GET', '/v1/variants/lookup?code=6002222000018')).status).toBe(404);

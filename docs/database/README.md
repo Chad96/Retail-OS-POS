@@ -68,6 +68,13 @@ erDiagram
 | `membership_branches` | The branches a restricted membership may use | via `memberships` visibility |
 | `invitations` | Pending joins (stores only a token hash) | with `employees.manage` |
 | `audit_log` | Append-only record of changes | with `audit.view` |
+| `tax_categories` | VAT categories (standard, zero-rated, exempt) | with `products.view` |
+| `tax_rates` | Dated, append-only VAT rates in basis points | with `products.view` |
+| `categories` | Product categories (archived, never deleted) | with `products.view` |
+| `products` | What you sell: name, category, VAT category, unit, stock tracking | with `products.view` |
+| `product_variants` | The sellable unit: SKU (unique per business, case-insensitive) and selling price in cents (VAT-inclusive) | with `products.view` |
+| `variant_costs` | Cost price, kept apart so it needs a stricter permission | with `products.view_costs` |
+| `barcodes` | Several per variant, unique per business | with `products.view` |
 
 `authenticated` and `anon` have **no insert, update or delete privileges anywhere**. All writes use the backend's service role.
 
@@ -89,6 +96,9 @@ Callable only by `service_role` (revoked from `public`, `anon`, `authenticated`)
 | `create_invitation` | validates role/branches, cancels earlier pending invites for the email, stores the token hash |
 | `accept_invitation` | checks token, expiry and email match; creates the membership and marks the invite used |
 | `update_membership` | role/status/branch changes with the ownership rules (see auth-and-tenancy.md) |
+| `create_tax_category`, `set_tax_rate` | VAT categories and new dated rates (`business.manage`) |
+| `create_product`, `add_variant`, `update_product`, `update_variant` | Catalogue writes; each re-checks permission and writes the audit log |
+| `search_products` | Read-only search (name/SKU substring, barcode prefix) with an exact total, run as the caller so RLS applies |
 
 ## Working with migrations
 

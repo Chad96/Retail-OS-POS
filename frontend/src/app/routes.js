@@ -169,18 +169,17 @@ const productionRoutes = [
     name: 'products',
     title: 'Products',
     layout: 'app',
+    permission: 'products.view',
     nav: { section: 'Stock', icon: 'package' },
-    load: comingSoon({
-      title: 'Products',
-      icon: 'package',
-      phase: 3,
-      summary: 'Your product catalogue: categories, SKUs, barcodes and variants.',
-      capabilities: [
-        'Products with cost and selling prices and VAT categories',
-        'Multiple barcodes per product and product variants',
-        'CSV import and export, product images',
-      ],
-    }),
+    load: () => import('../modules/products/products.page.js'),
+  },
+  {
+    path: '/products/:productId',
+    name: 'product-detail',
+    title: 'Product',
+    layout: 'app',
+    permission: 'products.view',
+    load: () => import('../modules/products/product-detail.page.js'),
   },
   {
     path: '/inventory',

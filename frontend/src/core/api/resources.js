@@ -21,6 +21,32 @@ import { apiRequest } from './client.js';
  *   id: string, email: string, roleId: string, allBranches: boolean, branchIds: string[],
  *   status: 'pending' | 'expired', expiresAt: string, createdAt: string,
  * }} Invitation
+ * @typedef {{ id: string, name: string, isActive: boolean }} Category
+ * @typedef {{ rateBps: number, effectiveFrom: string }} TaxRate
+ * @typedef {{
+ *   id: string, name: string, treatment: 'standard' | 'zero_rated' | 'exempt', isActive: boolean,
+ *   currentRateBps: number | null, rates: TaxRate[],
+ * }} TaxCategory
+ * @typedef {{ rateBps: number | null, amountCents: number, exclusiveCents: number }} Vat
+ * @typedef {{
+ *   id: string, name: string, sku: string, sellingPriceCents: number, costPriceCents: number | null,
+ *   isDefault: boolean, isActive: boolean, barcodes: Array<{ id: string, code: string }>, vat: Vat,
+ * }} Variant
+ * @typedef {{
+ *   id: string, name: string, category: { id: string, name: string } | null,
+ *   taxCategory: { id: string, name: string }, unit: string, trackStock: boolean, isActive: boolean,
+ *   variantCount: number,
+ *   defaultVariant: { id: string, sku: string, sellingPriceCents: number, costPriceCents: number | null } | null,
+ *   priceFromCents: number | null, priceToCents: number | null,
+ * }} ProductSummary
+ * @typedef {{ items: ProductSummary[], total: number, page: number, pageSize: number }} ProductList
+ * @typedef {{
+ *   id: string, name: string, description: string | null,
+ *   category: { id: string, name: string } | null,
+ *   taxCategory: { id: string, name: string, treatment: string, currentRateBps: number | null },
+ *   unit: string, trackStock: boolean, isActive: boolean, version: number,
+ *   createdAt: string, updatedAt: string, variants: Variant[],
+ * }} ProductDetail
  */
 
 /** @returns {Promise<Me>} */
@@ -105,3 +131,137 @@ export const revokeInvitation = (invitationId) =>
  */
 export const acceptInvitation = (token) =>
   apiRequest('/v1/invitations/accept', { method: 'POST', auth: true, json: { token } });
+
+// ---- Catalogue (Phase 3a) ---------------------------------------------------
+
+/**
+ * @param {boolean} [includeArchived]
+ * @returns {Promise<Category[]>}
+ */
+export const listCategories = (includeArchived = false) =>
+  apiRequest(`/v1/categories?includeArchived=${includeArchived}`, { business: true });
+
+/**
+ * @param {string} name
+ * @returns {Promise<Category>}
+ */
+export const createCategory = (name) =>
+  apiRequest('/v1/categories', { method: 'POST', business: true, json: { name } });
+
+/**
+ * @param {string} categoryId
+ * @param {{ name?: string, isActive?: boolean }} body
+ * @returns {Promise<Category>}
+ */
+export const updateCategory = (categoryId, body) =>
+  apiRequest(`/v1/categories/${encodeURIComponent(categoryId)}`, {
+    method: 'PATCH',
+    business: true,
+    json: body,
+  });
+
+/** @returns {Promise<TaxCategory[]>} */
+export const listTaxCategories = () => apiRequest('/v1/tax-categories', { business: true });
+
+/**
+ * @param {{ name: string, treatment: 'standard' | 'zero_rated' | 'exempt', rateBps: number, effectiveFrom?: string }} body
+ * @returns {Promise<{ id: string }>}
+ */
+export const createTaxCategory = (body) =>
+  apiRequest('/v1/tax-categories', { method: 'POST', business: true, json: body });
+
+/**
+ * Adds a NEW dated rate (earlier rates are never changed).
+ * @param {string} taxCategoryId
+ * @param {{ rateBps: number, effectiveFrom: string }} body
+ */
+export const addTaxRate = (taxCategoryId, body) =>
+  apiRequest(`/v1/tax-categories/${encodeURIComponent(taxCategoryId)}/rates`, {
+    method: 'POST',
+    business: true,
+    json: body,
+  });
+
+/**
+ * @param {{ query?: string, categoryId?: string, status?: 'active' | 'archived' | 'all', page?: number, pageSize?: number }} [params]
+ * @returns {Promise<ProductList>}
+ */
+export const listProducts = (params = {}) => {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') search.set(key, String(value));
+  }
+  const suffix = search.size ? `?${search}` : '';
+  return apiRequest(`/v1/products${suffix}`, { business: true });
+};
+
+/**
+ * @param {string} productId
+ * @returns {Promise<ProductDetail>}
+ */
+export const getProduct = (productId) =>
+  apiRequest(`/v1/products/${encodeURIComponent(productId)}`, { business: true });
+
+/**
+ * @param {{
+ *   name: string, description?: string, categoryId?: string | null, taxCategoryId: string,
+ *   unit: string, trackStock: boolean, sku: string, variantName?: string,
+ *   sellingPriceCents: number, costPriceCents?: number, barcodes?: string[],
+ * }} body
+ * @returns {Promise<{ productId: string, variantId: string }>}
+ */
+export const createProduct = (body) =>
+  apiRequest('/v1/products', { method: 'POST', business: true, json: body });
+
+/**
+ * @param {string} productId
+ * @param {{ name?: string, description?: string | null, categoryId?: string | null, taxCategoryId?: string, unit?: string, trackStock?: boolean, isActive?: boolean }} body
+ */
+export const updateProduct = (productId, body) =>
+  apiRequest(`/v1/products/${encodeURIComponent(productId)}`, {
+    method: 'PATCH',
+    business: true,
+    json: body,
+  });
+
+/**
+ * @param {string} productId
+ * @param {{ name?: string, sku: string, sellingPriceCents: number, costPriceCents?: number, barcodes?: string[] }} body
+ * @returns {Promise<{ variantId: string }>}
+ */
+export const addVariant = (productId, body) =>
+  apiRequest(`/v1/products/${encodeURIComponent(productId)}/variants`, {
+    method: 'POST',
+    business: true,
+    json: body,
+  });
+
+/**
+ * @param {string} variantId
+ * @param {{ name?: string, sku?: string, sellingPriceCents?: number, costPriceCents?: number, isActive?: boolean }} body
+ */
+export const updateVariant = (variantId, body) =>
+  apiRequest(`/v1/variants/${encodeURIComponent(variantId)}`, {
+    method: 'PATCH',
+    business: true,
+    json: body,
+  });
+
+/**
+ * @param {string} variantId
+ * @param {string} code
+ * @returns {Promise<{ id: string, code: string }>}
+ */
+export const addBarcode = (variantId, code) =>
+  apiRequest(`/v1/variants/${encodeURIComponent(variantId)}/barcodes`, {
+    method: 'POST',
+    business: true,
+    json: { code },
+  });
+
+/** @param {string} barcodeId */
+export const removeBarcode = (barcodeId) =>
+  apiRequest(`/v1/barcodes/${encodeURIComponent(barcodeId)}`, {
+    method: 'DELETE',
+    business: true,
+  });

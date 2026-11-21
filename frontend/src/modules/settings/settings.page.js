@@ -5,6 +5,7 @@ import { createEmptyState } from '../../components/feedback/empty-state.js';
 import { icon } from '../../components/icon/icon.js';
 import { toast } from '../../components/toast/toast.js';
 import { createBusinessSection } from './business-section.js';
+import { createVatSection } from './vat-section.js';
 import './settings.css';
 
 const TAB_PARAM = 'tab';
@@ -39,6 +40,12 @@ export default {
           label: 'Business',
           icon: 'store',
           render: () => createBusinessSection({ workspace: ctx.services.workspace }),
+        },
+        {
+          id: 'vat',
+          label: 'VAT',
+          icon: 'receipt',
+          render: () => createVatSection({ workspace: ctx.services.workspace }),
         },
         {
           id: 'hardware',

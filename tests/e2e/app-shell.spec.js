@@ -43,7 +43,7 @@ test.describe('app shell', () => {
         .getByRole('navigation', { name: 'Primary', exact: true })
         .getByRole('link', { name: 'Products' }),
     ).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByText('Arrives in Phase 3')).toBeVisible();
+    await expect(page.getByText('No products yet')).toBeVisible();
 
     await page.goBack();
     await expect(page).toHaveURL('/');

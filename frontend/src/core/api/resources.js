@@ -1,4 +1,4 @@
-import { apiRequest } from './client.js';
+import { apiDownload, apiRequest } from './client.js';
 
 /**
  * Typed wrappers for the backend REST API (v1). Business-scoped calls send
@@ -53,6 +53,7 @@ import { apiRequest } from './client.js';
  *   costPriceCents: number | null, valueCents: number | null,
  * }} StockItem
  * @typedef {{ items: StockItem[], total: number, page: number, pageSize: number }} StockList
+ * @typedef {{ created: number, updated: number, skipped: number, categoriesCreated: number, dryRun: boolean }} ProductImportResult
  * @typedef {{
  *   itemCount: number, lowCount: number, outCount: number, valueCents: number | null,
  *   uncostedCount: number,
@@ -493,4 +494,36 @@ export const cancelStocktake = (stocktakeId) =>
   apiRequest(`/v1/stocktakes/${encodeURIComponent(stocktakeId)}/cancel`, {
     method: 'POST',
     business: true,
+  });
+
+// ---- Product CSV (Phase 3c) -------------------------------------------------
+
+/**
+ * Downloads the catalogue as a CSV file.
+ * @param {{ status?: 'active' | 'archived' | 'all', categoryId?: string }} [params]
+ * @returns {Promise<{ blob: Blob, filename: string }>}
+ */
+export const exportProductsCsv = (params = {}) => {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') search.set(key, String(value));
+  }
+  const suffix = search.size ? `?${search}` : '';
+  return apiDownload(`/v1/products/export${suffix}`, { fallbackName: 'products.csv' });
+};
+
+/**
+ * With `dryRun` the file is checked and the result reported, but nothing is saved.
+ * A bad file fails with an ApiError whose `details.rows` lists each problem.
+ *
+ * @param {string} csvText
+ * @param {{ dryRun: boolean, updateExisting: boolean }} options
+ * @returns {Promise<{ created: number, updated: number, skipped: number, categoriesCreated: number, dryRun: boolean }>}
+ */
+export const importProductsCsv = (csvText, { dryRun, updateExisting }) =>
+  apiRequest(`/v1/products/import?dryRun=${dryRun}&updateExisting=${updateExisting}`, {
+    method: 'POST',
+    business: true,
+    body: csvText,
+    headers: { 'Content-Type': 'text/csv' },
   });

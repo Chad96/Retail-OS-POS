@@ -200,6 +200,33 @@ describe('HTTP edge behaviour (no database)', () => {
       expect(allowed).toContain('authorization');
     });
 
+    it('lets the page read the suggested file name of a download', async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/health',
+        headers: { origin: 'http://localhost:5173' },
+      });
+      expect(String(res.headers['access-control-expose-headers']).toLowerCase()).toContain(
+        'content-disposition',
+      );
+    });
+
+    it('allows a CSV upload from the page (text/csv is not a simple content type)', async () => {
+      const res = await app.inject({
+        method: 'OPTIONS',
+        url: '/v1/products/import',
+        headers: {
+          origin: 'http://localhost:5173',
+          'access-control-request-method': 'POST',
+          'access-control-request-headers': 'authorization,content-type,x-business-id',
+        },
+      });
+      expect(res.statusCode).toBeLessThan(300);
+      expect(String(res.headers['access-control-allow-headers']).toLowerCase()).toContain(
+        'content-type',
+      );
+    });
+
     it('does not allow other origins', async () => {
       const res = await app.inject({
         method: 'GET',

@@ -1,5 +1,10 @@
 import { h } from '../../core/dom/h.js';
-import { listCategories, listProducts, listTaxCategories } from '../../core/api/resources.js';
+import {
+  exportProductsCsv,
+  listCategories,
+  listProducts,
+  listTaxCategories,
+} from '../../core/api/resources.js';
 import { describeApiError } from '../../core/forms/api-errors.js';
 import { formatMoney } from '../../core/format/money.js';
 import { createBadge } from '../../components/badge/badge.js';
@@ -9,7 +14,9 @@ import { createSelect } from '../../components/form/select.js';
 import { createPageHeader } from '../../components/page-header/page-header.js';
 import { createPagination } from '../../components/pagination/pagination.js';
 import { createTable } from '../../components/table/table.js';
+import { toast } from '../../components/toast/toast.js';
 import { openCategoriesDialog } from './categories-dialog.js';
+import { openCsvImportDialog } from './csv-import-dialog.js';
 import { openCreateProductDialog } from './product-dialog.js';
 import { unitLabel } from './catalogue-options.js';
 import './products.css';
@@ -267,6 +274,25 @@ export default {
       categoryFilter.setValue(state.categoryId);
     }
 
+    /** Downloads the products matching the status and category filters as a CSV file. */
+    async function downloadExport() {
+      try {
+        const { blob, filename } = await exportProductsCsv({
+          status: state.status,
+          categoryId: state.categoryId,
+        });
+        const url = URL.createObjectURL(blob);
+        const link = h('a', { href: url, download: filename });
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        toast.success('Export ready', { message: filename, duration: 3000 });
+      } catch (error) {
+        toast.error('Could not export', { message: describeApiError(error) });
+      }
+    }
+
     async function createProduct() {
       if (taxCategories.length === 0) await loadReferenceData();
       void openCreateProductDialog({
@@ -284,17 +310,29 @@ export default {
         createPageHeader({
           title: 'Products',
           description: 'Everything you sell, with prices, VAT and barcodes.',
-          actions: canManage
-            ? [
-                createButton({
-                  label: 'Categories',
-                  icon: 'boxes',
-                  onClick: () =>
-                    void openCategoriesDialog({ onChanged: () => void loadReferenceData() }),
-                }),
-                newProductButton,
-              ]
-            : null,
+          actions: [
+            createButton({
+              label: 'Export CSV',
+              icon: 'download',
+              onClick: () => void downloadExport(),
+            }),
+            ...(canManage
+              ? [
+                  createButton({
+                    label: 'Import CSV',
+                    icon: 'upload',
+                    onClick: () => void openCsvImportDialog({ onImported: () => void load() }),
+                  }),
+                  createButton({
+                    label: 'Categories',
+                    icon: 'boxes',
+                    onClick: () =>
+                      void openCategoriesDialog({ onChanged: () => void loadReferenceData() }),
+                  }),
+                  newProductButton,
+                ]
+              : []),
+          ],
         }),
         h(
           'div',

@@ -56,6 +56,8 @@ export async function buildApp({
     origin: env.CORS_ORIGIN.split(',').map((origin) => origin.trim()),
     // The browser must be allowed to send the active-business header.
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Business-Id'],
+    // Without this the browser hides the server's suggested file name from the page.
+    exposedHeaders: ['Content-Disposition'],
   });
   await app.register(sensible);
 

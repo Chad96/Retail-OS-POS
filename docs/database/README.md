@@ -75,6 +75,8 @@ erDiagram
 | `product_variants` | The sellable unit: SKU (unique per business, case-insensitive) and selling price in cents (VAT-inclusive) | with `products.view` |
 | `variant_costs` | Cost price, kept apart so it needs a stricter permission | with `products.view_costs` |
 | `barcodes` | Several per variant, unique per business | with `products.view` |
+| `stock_levels` | Current quantity and reorder level per branch and variant (kept in step with the ledger) | with `inventory.view` for branches the user can access |
+| `stock_movements` | Append-only ledger of every change, with reason, note, actor and unit cost at the time | same as `stock_levels` |
 
 `authenticated` and `anon` have **no insert, update or delete privileges anywhere**. All writes use the backend's service role.
 
@@ -98,6 +100,8 @@ Callable only by `service_role` (revoked from `public`, `anon`, `authenticated`)
 | `update_membership` | role/status/branch changes with the ownership rules (see auth-and-tenancy.md) |
 | `create_tax_category`, `set_tax_rate` | VAT categories and new dated rates (`business.manage`) |
 | `create_product`, `add_variant`, `update_product`, `update_variant` | Catalogue writes; each re-checks permission and writes the audit log |
+| `record_stock_movement`, `reverse_stock_movement`, `set_reorder_level` | The only ways stock changes (`inventory.adjust`, branch access checked); lock the level row, write the ledger line and the audit entry together |
+| `search_stock`, `stock_summary` | Read-only branch stock search and totals, run as the caller so RLS applies (cost columns are null without `products.view_costs`) |
 | `search_products` | Read-only search (name/SKU substring, barcode prefix) with an exact total, run as the caller so RLS applies |
 
 ## Working with migrations

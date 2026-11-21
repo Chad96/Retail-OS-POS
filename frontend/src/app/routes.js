@@ -186,18 +186,9 @@ const productionRoutes = [
     name: 'inventory',
     title: 'Inventory',
     layout: 'app',
+    permission: 'inventory.view',
     nav: { section: 'Stock', icon: 'boxes' },
-    load: comingSoon({
-      title: 'Inventory',
-      icon: 'boxes',
-      phase: 3,
-      summary: 'Branch-level stock with an auditable movement history.',
-      capabilities: [
-        'Stock levels per branch with low-stock alerts',
-        'Adjustments, transfers and stocktakes',
-        'Inventory valuation',
-      ],
-    }),
+    load: () => import('../modules/inventory/inventory.page.js'),
   },
   {
     path: '/suppliers',

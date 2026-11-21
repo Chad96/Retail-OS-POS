@@ -47,6 +47,23 @@ import { apiRequest } from './client.js';
  *   unit: string, trackStock: boolean, isActive: boolean, version: number,
  *   createdAt: string, updatedAt: string, variants: Variant[],
  * }} ProductDetail
+ * @typedef {{
+ *   variantId: string, productId: string, productName: string, variantName: string, sku: string,
+ *   unit: string, quantity: number, reorderLevel: number | null, isLow: boolean,
+ *   costPriceCents: number | null, valueCents: number | null,
+ * }} StockItem
+ * @typedef {{ items: StockItem[], total: number, page: number, pageSize: number }} StockList
+ * @typedef {{
+ *   itemCount: number, lowCount: number, outCount: number, valueCents: number | null,
+ *   uncostedCount: number,
+ * }} StockSummary
+ * @typedef {{
+ *   id: string, variantId: string, productName: string, variantName: string, sku: string,
+ *   quantityDelta: number, quantityAfter: number, reason: string, note: string | null,
+ *   reversesMovementId: string | null, reversed: boolean, actorName: string | null,
+ *   createdAt: string,
+ * }} StockMovement
+ * @typedef {{ items: StockMovement[], total: number, page: number, pageSize: number }} MovementList
  */
 
 /** @returns {Promise<Me>} */
@@ -265,3 +282,64 @@ export const removeBarcode = (barcodeId) =>
     method: 'DELETE',
     business: true,
   });
+
+// ---- Stock (Phase 3b) -------------------------------------------------------
+
+/**
+ * @param {string} branchId
+ * @param {{ query?: string, status?: 'all' | 'low' | 'out', page?: number, pageSize?: number }} [params]
+ * @returns {Promise<StockList>}
+ */
+export const listStock = (branchId, params = {}) => {
+  const search = new URLSearchParams({ branchId });
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') search.set(key, String(value));
+  }
+  return apiRequest(`/v1/stock?${search}`, { business: true });
+};
+
+/**
+ * @param {string} branchId
+ * @returns {Promise<StockSummary>}
+ */
+export const getStockSummary = (branchId) =>
+  apiRequest(`/v1/stock/summary?branchId=${encodeURIComponent(branchId)}`, { business: true });
+
+/**
+ * @param {string} branchId
+ * @param {{ variantId?: string, page?: number, pageSize?: number }} [params]
+ * @returns {Promise<MovementList>}
+ */
+export const listStockMovements = (branchId, params = {}) => {
+  const search = new URLSearchParams({ branchId });
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') search.set(key, String(value));
+  }
+  return apiRequest(`/v1/stock/movements?${search}`, { business: true });
+};
+
+/**
+ * Positive quantity adds stock, negative removes it.
+ * @param {{ branchId: string, variantId: string, quantity: number, reason: string, note?: string }} body
+ * @returns {Promise<{ movementId: string, quantityAfter: number }>}
+ */
+export const adjustStock = (body) =>
+  apiRequest('/v1/stock/adjustments', { method: 'POST', business: true, json: body });
+
+/**
+ * @param {string} movementId
+ * @param {string} [note]
+ * @returns {Promise<{ movementId: string, quantityAfter: number }>}
+ */
+export const reverseStockMovement = (movementId, note) =>
+  apiRequest(`/v1/stock/movements/${encodeURIComponent(movementId)}/reverse`, {
+    method: 'POST',
+    business: true,
+    json: note ? { note } : {},
+  });
+
+/**
+ * @param {{ branchId: string, variantId: string, reorderLevel: number | null }} body
+ */
+export const setReorderLevel = (body) =>
+  apiRequest('/v1/stock/reorder-level', { method: 'PUT', business: true, json: body });

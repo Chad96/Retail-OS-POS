@@ -90,6 +90,8 @@ describe('HTTP edge behaviour (no database)', () => {
       ['POST', '/v1/tax-categories'],
       ['POST', '/v1/tax-categories/3f2504e0-4f89-41d3-9a0c-0305e82c3301/rates'],
       ['GET', '/v1/products'],
+      ['GET', '/v1/products/export'],
+      ['POST', '/v1/products/import'],
       ['GET', '/v1/products/3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
       ['POST', '/v1/products'],
       ['PATCH', '/v1/products/3f2504e0-4f89-41d3-9a0c-0305e82c3301'],

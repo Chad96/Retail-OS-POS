@@ -7,6 +7,11 @@ export async function signInViaUi(page, { email, password }, { expectUrl = '/' }
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(expectUrl);
+  // The address changes BEFORE the destination screen has rendered (the app
+  // loads the user's workspace first). Until then the sign-in screen, with its
+  // own theme button, is still showing and would be replaced under the test's
+  // feet. Wait for it to actually go away.
+  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toHaveCount(0);
 }
 
 export async function openAccountMenu(page) {

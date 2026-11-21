@@ -16,6 +16,7 @@ import { categoriesRoutes } from './modules/categories/categories.routes.js';
 import { employeesRoutes } from './modules/employees/employees.routes.js';
 import { meRoutes } from './modules/me/me.routes.js';
 import { productsRoutes } from './modules/products/products.routes.js';
+import { stockRoutes } from './modules/stock/stock.routes.js';
 import { taxCategoriesRoutes } from './modules/tax-categories/tax-categories.routes.js';
 import { healthPlugin } from './plugins/health.plugin.js';
 
@@ -92,6 +93,7 @@ export async function buildApp({
       await v1.register(taxCategoriesRoutes, { ctx, guards });
       await v1.register(categoriesRoutes, { ctx, guards });
       await v1.register(productsRoutes, { ctx, guards });
+      await v1.register(stockRoutes, { ctx, guards });
     },
     { prefix: '/v1' },
   );

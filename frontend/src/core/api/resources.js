@@ -64,6 +64,32 @@ import { apiRequest } from './client.js';
  *   createdAt: string,
  * }} StockMovement
  * @typedef {{ items: StockMovement[], total: number, page: number, pageSize: number }} MovementList
+ * @typedef {{
+ *   id: string, from: { id: string, name: string }, to: { id: string, name: string },
+ *   status: 'in_transit' | 'received' | 'cancelled', note: string | null, itemCount: number,
+ *   createdAt: string, receivedAt: string | null, cancelledAt: string | null,
+ * }} TransferSummary
+ * @typedef {{ items: TransferSummary[], total: number, page: number, pageSize: number }} TransferList
+ * @typedef {{
+ *   variantId: string, productName: string, variantName: string, sku: string, unit: string,
+ *   quantitySent: number, quantityReceived: number | null,
+ * }} TransferItem
+ * @typedef {TransferSummary & {
+ *   createdByName: string | null, receivedByName: string | null, items: TransferItem[],
+ * }} TransferDetail
+ * @typedef {{
+ *   id: string, branch: { id: string, name: string }, name: string,
+ *   category: { id: string, name: string } | null, status: 'counting' | 'completed' | 'cancelled',
+ *   startedAt: string, startedByName: string | null, completedAt: string | null,
+ *   cancelledAt: string | null,
+ * }} Stocktake
+ * @typedef {{ items: Stocktake[], total: number, page: number, pageSize: number }} StocktakeList
+ * @typedef {Stocktake & { progress: { total: number, counted: number, withVariance: number } }} StocktakeDetail
+ * @typedef {{
+ *   variantId: string, productName: string, variantName: string, sku: string, unit: string,
+ *   expected: number | null, counted: number | null, variance: number | null,
+ * }} StocktakeLine
+ * @typedef {{ items: StocktakeLine[], total: number, page: number, pageSize: number }} StocktakeLines
  */
 
 /** @returns {Promise<Me>} */
@@ -343,3 +369,128 @@ export const reverseStockMovement = (movementId, note) =>
  */
 export const setReorderLevel = (body) =>
   apiRequest('/v1/stock/reorder-level', { method: 'PUT', business: true, json: body });
+
+// ---- Transfers and stocktakes (Phase 3c) ------------------------------------
+
+/**
+ * Transfers that send stock from, or deliver stock to, a branch.
+ * @param {string} branchId
+ * @param {{ status?: 'all' | 'in_transit' | 'received' | 'cancelled', page?: number, pageSize?: number }} [params]
+ * @returns {Promise<TransferList>}
+ */
+export const listTransfers = (branchId, params = {}) => {
+  const search = new URLSearchParams({ branchId });
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') search.set(key, String(value));
+  }
+  return apiRequest(`/v1/transfers?${search}`, { business: true });
+};
+
+/**
+ * @param {string} transferId
+ * @returns {Promise<TransferDetail>}
+ */
+export const getTransfer = (transferId) =>
+  apiRequest(`/v1/transfers/${encodeURIComponent(transferId)}`, { business: true });
+
+/**
+ * Sending takes the stock out of the source branch straight away.
+ * @param {{ fromBranchId: string, toBranchId: string, note?: string, items: Array<{ variantId: string, quantity: number }> }} body
+ * @returns {Promise<{ id: string }>}
+ */
+export const createTransfer = (body) =>
+  apiRequest('/v1/transfers', { method: 'POST', business: true, json: body });
+
+/**
+ * Items not listed are taken as received in full.
+ * @param {string} transferId
+ * @param {Array<{ variantId: string, quantity: number }>} [shortItems]
+ * @returns {Promise<{ shortItems: number }>}
+ */
+export const receiveTransfer = (transferId, shortItems) =>
+  apiRequest(`/v1/transfers/${encodeURIComponent(transferId)}/receive`, {
+    method: 'POST',
+    business: true,
+    json: shortItems && shortItems.length > 0 ? { items: shortItems } : {},
+  });
+
+/** @param {string} transferId */
+export const cancelTransfer = (transferId) =>
+  apiRequest(`/v1/transfers/${encodeURIComponent(transferId)}/cancel`, {
+    method: 'POST',
+    business: true,
+  });
+
+/**
+ * @param {string} branchId
+ * @param {{ status?: 'all' | 'counting' | 'completed' | 'cancelled', page?: number, pageSize?: number }} [params]
+ * @returns {Promise<StocktakeList>}
+ */
+export const listStocktakes = (branchId, params = {}) => {
+  const search = new URLSearchParams({ branchId });
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') search.set(key, String(value));
+  }
+  return apiRequest(`/v1/stocktakes?${search}`, { business: true });
+};
+
+/**
+ * @param {string} stocktakeId
+ * @returns {Promise<StocktakeDetail>}
+ */
+export const getStocktake = (stocktakeId) =>
+  apiRequest(`/v1/stocktakes/${encodeURIComponent(stocktakeId)}`, { business: true });
+
+/**
+ * @param {string} stocktakeId
+ * @param {{ query?: string, filter?: 'all' | 'uncounted' | 'variance', page?: number, pageSize?: number }} [params]
+ * @returns {Promise<StocktakeLines>}
+ */
+export const listStocktakeLines = (stocktakeId, params = {}) => {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') search.set(key, String(value));
+  }
+  const suffix = search.size ? `?${search}` : '';
+  return apiRequest(`/v1/stocktakes/${encodeURIComponent(stocktakeId)}/lines${suffix}`, {
+    business: true,
+  });
+};
+
+/**
+ * @param {{ branchId: string, name: string, categoryId?: string | null }} body
+ * @returns {Promise<{ id: string }>}
+ */
+export const startStocktake = (body) =>
+  apiRequest('/v1/stocktakes', { method: 'POST', business: true, json: body });
+
+/**
+ * Record what was counted for one item; null clears the count.
+ * @param {string} stocktakeId
+ * @param {string} variantId
+ * @param {number | null} counted
+ * @returns {Promise<{ expected: number | null, variance: number | null }>}
+ */
+export const recordStocktakeCount = (stocktakeId, variantId, counted) =>
+  apiRequest(`/v1/stocktakes/${encodeURIComponent(stocktakeId)}/counts`, {
+    method: 'PUT',
+    business: true,
+    json: { variantId, counted },
+  });
+
+/**
+ * @param {string} stocktakeId
+ * @returns {Promise<{ adjusted: number, unchanged: number, uncounted: number }>}
+ */
+export const completeStocktake = (stocktakeId) =>
+  apiRequest(`/v1/stocktakes/${encodeURIComponent(stocktakeId)}/complete`, {
+    method: 'POST',
+    business: true,
+  });
+
+/** @param {string} stocktakeId */
+export const cancelStocktake = (stocktakeId) =>
+  apiRequest(`/v1/stocktakes/${encodeURIComponent(stocktakeId)}/cancel`, {
+    method: 'POST',
+    business: true,
+  });

@@ -104,6 +104,18 @@ describe('HTTP edge behaviour (no database)', () => {
       ['POST', '/v1/stock/adjustments'],
       ['POST', '/v1/stock/movements/3f2504e0-4f89-41d3-9a0c-0305e82c3301/reverse'],
       ['PUT', '/v1/stock/reorder-level'],
+      ['GET', '/v1/transfers?branchId=3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
+      ['GET', '/v1/transfers/3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
+      ['POST', '/v1/transfers'],
+      ['POST', '/v1/transfers/3f2504e0-4f89-41d3-9a0c-0305e82c3301/receive'],
+      ['POST', '/v1/transfers/3f2504e0-4f89-41d3-9a0c-0305e82c3301/cancel'],
+      ['GET', '/v1/stocktakes?branchId=3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
+      ['GET', '/v1/stocktakes/3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
+      ['GET', '/v1/stocktakes/3f2504e0-4f89-41d3-9a0c-0305e82c3301/lines'],
+      ['POST', '/v1/stocktakes'],
+      ['PUT', '/v1/stocktakes/3f2504e0-4f89-41d3-9a0c-0305e82c3301/counts'],
+      ['POST', '/v1/stocktakes/3f2504e0-4f89-41d3-9a0c-0305e82c3301/complete'],
+      ['POST', '/v1/stocktakes/3f2504e0-4f89-41d3-9a0c-0305e82c3301/cancel'],
     ] as const)('protects %s %s', async (method, url) => {
       const res = await app.inject({ method, url, payload: method === 'GET' ? undefined : {} });
       expect(res.statusCode).toBe(401);

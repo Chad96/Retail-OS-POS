@@ -81,3 +81,97 @@
 .history-body > .table-wrap {
   align-self: stretch;
 }
+
+/* Links between the inventory screens */
+.subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.subnav__link {
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-muted);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.subnav__link:hover {
+  color: var(--color-text);
+}
+
+.subnav__link.is-active {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.toolbar--one {
+  grid-template-columns: minmax(10rem, 16rem);
+  margin-bottom: var(--space-4);
+}
+
+@media (max-width: 720px) {
+  .toolbar--one {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Picking items for a transfer, and confirming what arrived */
+.picker-heading {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-md);
+}
+
+.picker-results,
+.picker-selected {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.picker-results__item,
+.picker-selected__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.picker-selected__name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.picker-selected__qty {
+  width: 7rem;
+  flex: none;
+}
+
+.picker-empty {
+  padding: var(--space-2) 0;
+}
+
+/* Stocktake */
+.stocktake-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.stocktake-progress {
+  margin: 0;
+  color: var(--color-text-muted);
+}

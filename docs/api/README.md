@@ -36,6 +36,12 @@ All endpoints except `/health` require `Authorization: Bearer <Supabase access t
 | `GET /v1/variants/lookup?code=` | business, `products.view` | Find a sellable variant by exact barcode or SKU (used by the till from Phase 4) |
 | `PATCH /v1/variants/:variantId` | business, `products.manage` | Edit name, SKU, price, activity; changing cost needs `products.view_costs` |
 | `POST /v1/variants/:variantId/barcodes`, `DELETE /v1/barcodes/:barcodeId` | business, `products.manage` | Add or remove a barcode (unique per business) |
+| `GET /v1/stock?branchId=` | business, `inventory.view` | Stock for one branch: tracked items with level, reorder level, low flag; search, `status=low|out`, paginate. Cost and value only with `products.view_costs` |
+| `GET /v1/stock/summary?branchId=` | business, `inventory.view` | Item, low and out-of-stock counts and (with costs) stock value |
+| `GET /v1/stock/movements?branchId=` | business, `inventory.view` | Movement history, newest first (`variantId` to narrow to one item) |
+| `POST /v1/stock/adjustments` | business, `inventory.adjust` | Add or remove stock with a reason; refuses to go below zero |
+| `POST /v1/stock/movements/:movementId/reverse` | business, `inventory.adjust` | Undo a movement with a new reversing movement (once only) |
+| `PUT /v1/stock/reorder-level` | business, `inventory.adjust` | Set or clear (null) the low-stock level for an item in a branch |
 
 ## Adding endpoints
 

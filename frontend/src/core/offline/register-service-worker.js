@@ -14,6 +14,11 @@ export async function registerServiceWorker(handlers = {}) {
   }
 
   const registration = await navigator.serviceWorker.register('/sw.js');
+  // Some environments (e.g. automated browsers that block service workers)
+  // resolve without a registration; there is nothing to watch then.
+  if (!registration) {
+    return null;
+  }
 
   // A new version may have installed during a previous visit and still be
   // waiting (e.g. the user dismissed the prompt) — offer it again.

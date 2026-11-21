@@ -1,11 +1,111 @@
-# Database documentation
+# Database
 
-No schema exists yet. `supabase/migrations/` is empty and `supabase/seed.sql` is a placeholder.
+PostgreSQL via Supabase. The schema lives only in version-controlled SQL migrations in [supabase/migrations/](../../supabase/migrations/) - never edit the hosted database by hand.
 
-When migrations start (Phase 2 — identity/RLS; Phase 3 — products/inventory), this directory should gain:
-- An entity-relationship diagram.
-- A description of the tenant-isolation model (`business_id` / `branch_id` on every business-owned table) and how RLS policies enforce it.
-- The money/rounding policy (integer minor units or `NUMERIC`, documented precision and rounding rule).
-- A migration-authoring and rollback guide.
+## Tenancy model
 
-See the master prompt's "Database domains and core entities" table for the planned domains (business, identity/access, products, inventory, sales, payments, registers, customers, suppliers/purchasing, platform operations).
+A **business** is the tenant. Every tenant-owned table carries `business_id`; related rows are tied together with composite foreign keys `(id, business_id)`, so the database itself rejects a row that points at another business's role, branch or membership. See [auth-and-tenancy.md](../architecture/auth-and-tenancy.md) and [ADR 0004](../decisions/0004-auth-and-tenancy-model.md).
+
+## Entity-relationship diagram (Phase 2)
+
+```mermaid
+erDiagram
+  AUTH_USERS ||--|| PROFILES : "has"
+  AUTH_USERS ||--o{ MEMBERSHIPS : "belongs through"
+  BUSINESSES ||--o{ BRANCHES : "has"
+  BUSINESSES ||--o{ ROLES : "defines"
+  BUSINESSES ||--o{ MEMBERSHIPS : "has"
+  BUSINESSES ||--o{ INVITATIONS : "issues"
+  BUSINESSES ||--o{ AUDIT_LOG : "records"
+  ROLES ||--o{ ROLE_PERMISSIONS : "grants"
+  PERMISSIONS ||--o{ ROLE_PERMISSIONS : "is granted by"
+  ROLES ||--o{ MEMBERSHIPS : "assigned to"
+  MEMBERSHIPS ||--o{ MEMBERSHIP_BRANCHES : "limited to"
+  BRANCHES ||--o{ MEMBERSHIP_BRANCHES : "accessible by"
+  ROLES ||--o{ INVITATIONS : "offered"
+
+  BUSINESSES { uuid id PK
+    text name
+    text vat_number
+    char currency_code "ZAR"
+    text timezone }
+  BRANCHES { uuid id PK
+    uuid business_id FK
+    text code "unique per business"
+    boolean is_active }
+  ROLES { uuid id PK
+    uuid business_id FK
+    text key "owner manager cashier"
+    boolean is_system }
+  MEMBERSHIPS { uuid id PK
+    uuid business_id FK
+    uuid user_id FK
+    uuid role_id FK
+    text status "active disabled"
+    boolean all_branches }
+  INVITATIONS { uuid id PK
+    uuid business_id FK
+    text email
+    text token_hash "SHA-256 only"
+    timestamptz expires_at }
+  AUDIT_LOG { bigint id PK
+    uuid business_id FK
+    uuid actor_user_id
+    text action "append-only" }
+```
+
+## Tables
+
+| Table | Purpose | Browser (`authenticated`) can read |
+| --- | --- | --- |
+| `profiles` | Name and email per user, created by a trigger on sign-up | own row; others only if they share a business and the viewer has `employees.view` |
+| `businesses` | The tenant | businesses the user is an active member of |
+| `branches` | Locations (`code` unique per business) | branches the user has access to |
+| `permissions` | Global catalogue of permission keys | all (not sensitive) |
+| `roles` | Per-business roles (`owner`, `manager`, `cashier`) | roles of their businesses |
+| `role_permissions` | Which permission each role holds | those of their businesses' roles |
+| `memberships` | A user's role, status and branch scope in a business | own; all in a business with `employees.view` |
+| `membership_branches` | The branches a restricted membership may use | via `memberships` visibility |
+| `invitations` | Pending joins (stores only a token hash) | with `employees.manage` |
+| `audit_log` | Append-only record of changes | with `audit.view` |
+
+`authenticated` and `anon` have **no insert, update or delete privileges anywhere**. All writes use the backend's service role.
+
+## Row Level Security
+
+Enabled on every table, deny by default. Policies call helper functions in the `private` schema (not exposed by the API):
+
+`private.is_member(business)`, `private.has_permission(business, permission)`, `private.user_has_permission(user, business, permission)`, `private.has_branch_access(business, branch)`, `private.can_view_profile(user)`.
+
+They are `SECURITY DEFINER` with an empty `search_path` so they can read `memberships` without recursing into the policies that call them.
+
+## SQL functions
+
+Callable only by `service_role` (revoked from `public`, `anon`, `authenticated`); each re-checks the actor's permission. Errors use custom SQLSTATEs the API maps to HTTP codes: `RO001` forbidden, `RO002` not found, `RO003` conflict, `RO004` invalid request.
+
+| Function | What it does, atomically |
+| --- | --- |
+| `create_business` | business + system roles + first branch + owner membership + audit entry |
+| `create_invitation` | validates role/branches, cancels earlier pending invites for the email, stores the token hash |
+| `accept_invitation` | checks token, expiry and email match; creates the membership and marks the invite used |
+| `update_membership` | role/status/branch changes with the ownership rules (see auth-and-tenancy.md) |
+
+## Working with migrations
+
+```bash
+npm run db:start        # start a local Supabase in Docker (Postgres + Auth + API), applies migrations
+npm run db:reset        # rebuild the local database from migrations (destroys local data)
+npm run db:stop         # stop it
+npm run test:integration  # RLS + API tests against the local database
+```
+
+Create a migration with `supabase migration new <name>`, write idempotent-safe SQL, run `npm run db:reset`, and run the integration tests. Never edit a migration that has been applied to the hosted project; add a new one. Migrations are forward-only: to undo a change, write a new migration.
+
+Applying to the hosted project (a deliberate, reviewed step - see [deployment](../deployment/README.md)): `supabase link --project-ref <ref>` then `supabase db push`.
+
+## Conventions to keep
+
+- Every new tenant table: `business_id`, composite FKs, RLS enabled, `select` policies, explicit grants, a tenant-isolation test.
+- Money is stored as integer minor units or `NUMERIC` with a documented rounding rule (Phase 3+).
+- Completed financial records are immutable; use reversal/adjustment records (Phase 4+).
+- `seed.sql` stays empty: no demo data in any environment's migration path.

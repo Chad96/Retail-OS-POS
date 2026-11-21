@@ -5,42 +5,89 @@ export class ApiError extends Error {
    * @param {string} message
    * @param {number} status
    * @param {unknown} [details]
+   * @param {string} [code]
    */
-  constructor(message, status, details) {
+  constructor(message, status, details, code) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.details = details;
+    this.code = code;
   }
 }
 
 /**
- * Thin fetch wrapper. Auth token attachment and tenant-header injection
- * land in Phase 2 once Supabase Auth is wired up; deliberately not stubbed
- * here to avoid pretending auth exists before it does.
+ * @typedef {{
+ *   getAccessToken: () => Promise<string | null>,
+ *   getBusinessId: () => string | null,
+ *   onUnauthorized: () => void,
+ * }} ApiAuthHooks
+ */
+
+/** @type {ApiAuthHooks} */
+let hooks = {
+  getAccessToken: async () => null,
+  getBusinessId: () => null,
+  onUnauthorized: () => {},
+};
+
+/**
+ * Connects the API client to the session. Called once at start-up so this
+ * module stays independent of the auth and workspace stores.
+ *
+ * @param {Partial<ApiAuthHooks>} next
+ */
+export function configureApi(next) {
+  hooks = { ...hooks, ...next };
+}
+
+/**
+ * Thin fetch wrapper.
+ *
+ *  - `auth: true`     sends the signed-in user's access token.
+ *  - `business: true` also names the business being worked in (X-Business-Id).
+ *    That header is only a request: the server verifies membership and
+ *    permissions itself, so it is never relied on for security.
+ *  - `json`           is serialised as the request body.
+ *
+ * A 401 on an authenticated call means the session is no longer valid; the
+ * `onUnauthorized` hook (sign out) is invoked once.
  *
  * @param {string} path
- * @param {RequestInit} [options]
+ * @param {RequestInit & { auth?: boolean, business?: boolean, json?: unknown }} [options]
  */
 export async function apiRequest(path, options = {}) {
+  const { auth = false, business = false, json, headers, body, ...init } = options;
+
+  /** @type {Record<string, string>} */
+  const requestHeaders = { Accept: 'application/json' };
+  if (json !== undefined || body) requestHeaders['Content-Type'] = 'application/json';
+
+  if (auth || business) {
+    const token = await hooks.getAccessToken();
+    if (token) requestHeaders.Authorization = `Bearer ${token}`;
+  }
+  if (business) {
+    const businessId = hooks.getBusinessId();
+    if (businessId) requestHeaders['X-Business-Id'] = businessId;
+  }
+
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers: {
-      Accept: 'application/json',
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...options.headers,
-    },
+    ...init,
+    headers: { ...requestHeaders, ...headers },
+    body: json !== undefined ? JSON.stringify(json) : body,
   });
 
   const isJson = response.headers.get('content-type')?.includes('application/json');
-  const body = isJson ? await response.json() : undefined;
+  const payload = isJson ? await response.json() : undefined;
 
   if (!response.ok) {
-    const message = body?.error?.message ?? `Request to ${path} failed with ${response.status}`;
-    throw new ApiError(message, response.status, body?.error?.details);
+    if (response.status === 401 && (auth || business)) hooks.onUnauthorized();
+    const message = payload?.error?.message ?? `Request to ${path} failed with ${response.status}`;
+    throw new ApiError(message, response.status, payload?.error?.details, payload?.error?.code);
   }
 
-  return body;
+  return payload;
 }
 
 export function getHealth() {

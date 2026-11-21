@@ -1,0 +1,199 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildApp } from './app.js';
+import type { Env } from './config/env.js';
+import type { DatabaseAccess } from './core/context.js';
+import { ServiceUnavailableError } from './core/errors/app-error.js';
+import { createLogger } from './core/logging/logger.js';
+
+const env: Env = {
+  NODE_ENV: 'test',
+  PORT: 4000,
+  LOG_LEVEL: 'fatal',
+  SUPABASE_URL: 'https://example.supabase.co',
+  SUPABASE_ANON_KEY: 'anon-key',
+  SUPABASE_SERVICE_ROLE_KEY: 'service-role-key',
+  CORS_ORIGIN: 'http://localhost:5173',
+  RATE_LIMIT_ENABLED: true,
+};
+
+/**
+ * No real database: these tests cover everything that must be decided BEFORE
+ * any query runs (authentication, header and body validation, error shapes,
+ * rate limiting). Anything touching the database is in tests/integration.
+ */
+const fakeDb: DatabaseAccess = {
+  service: {} as SupabaseClient,
+  forUser: () => ({}) as SupabaseClient,
+  verifyAccessToken: async (token) =>
+    token === 'valid' ? { id: 'user-1', email: 'a@b.test' } : null,
+};
+
+const auth = { authorization: 'Bearer valid' };
+
+describe('HTTP edge behaviour (no database)', () => {
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    app = await buildApp({ env, logger: createLogger(env), db: fakeDb, rateLimit: false });
+  });
+  afterAll(async () => {
+    await app.close();
+  });
+
+  describe('authentication', () => {
+    it.each([
+      ['no header', {}],
+      ['wrong scheme', { authorization: 'Basic abc' }],
+      ['unknown token', { authorization: 'Bearer nope' }],
+      ['empty bearer', { authorization: 'Bearer ' }],
+    ])('rejects %s with 401', async (_label, headers) => {
+      const res = await app.inject({ method: 'GET', url: '/v1/me', headers });
+      expect(res.statusCode).toBe(401);
+      expect(res.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } });
+    });
+
+    it('answers 503, never 401, when the auth service is down (so clients do not sign users out)', async () => {
+      const outageDb: DatabaseAccess = {
+        ...fakeDb,
+        verifyAccessToken: async () => {
+          throw new ServiceUnavailableError();
+        },
+      };
+      const outageApp = await buildApp({
+        env,
+        logger: createLogger(env),
+        db: outageDb,
+        rateLimit: false,
+      });
+      const res = await outageApp.inject({ method: 'GET', url: '/v1/me', headers: auth });
+      expect(res.statusCode).toBe(503);
+      expect(res.json()).toMatchObject({ error: { code: 'SERVICE_UNAVAILABLE' } });
+      await outageApp.close();
+    });
+
+    it.each([
+      ['GET', '/v1/business'],
+      ['PATCH', '/v1/business'],
+      ['GET', '/v1/branches'],
+      ['POST', '/v1/branches'],
+      ['GET', '/v1/employees'],
+      ['GET', '/v1/invitations'],
+      ['POST', '/v1/invitations'],
+      ['POST', '/v1/invitations/accept'],
+      ['POST', '/v1/businesses'],
+    ] as const)('protects %s %s', async (method, url) => {
+      const res = await app.inject({ method, url, payload: method === 'GET' ? undefined : {} });
+      expect(res.statusCode).toBe(401);
+    });
+  });
+
+  describe('business header', () => {
+    it.each([
+      ['missing', undefined],
+      ['not a uuid', 'abc'],
+      ['sql-looking', "1' or '1'='1"],
+    ])('rejects a %s X-Business-Id with 400', async (_label, value) => {
+      const headers: Record<string, string> = { ...auth };
+      if (value !== undefined) headers['x-business-id'] = value;
+      const res = await app.inject({ method: 'GET', url: '/v1/business', headers });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toMatchObject({ error: { code: 'VALIDATION_ERROR' } });
+    });
+  });
+
+  describe('request bodies', () => {
+    it('answers malformed JSON with 400, not 500', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/businesses',
+        headers: { ...auth, 'content-type': 'application/json' },
+        payload: '{"name": ',
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toMatchObject({ error: { code: 'BAD_REQUEST' } });
+    });
+
+    it('validates before touching the database', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/businesses',
+        headers: auth,
+        payload: { name: 'A', branchName: 'Main', branchCode: '!!' },
+      });
+      expect(res.statusCode).toBe(400);
+      const body = res.json();
+      expect(body.error.code).toBe('VALIDATION_ERROR');
+      expect(body.error.details.fieldErrors).toHaveProperty('name');
+      expect(body.error.details.fieldErrors).toHaveProperty('branchCode');
+    });
+
+    it('rejects an invitation token that is far too short or long', async () => {
+      for (const token of ['short', 'x'.repeat(500)]) {
+        const res = await app.inject({
+          method: 'POST',
+          url: '/v1/invitations/accept',
+          headers: auth,
+          payload: { token },
+        });
+        expect(res.statusCode).toBe(400);
+      }
+    });
+  });
+
+  describe('platform protections', () => {
+    it('sends security headers', async () => {
+      const res = await app.inject({ method: 'GET', url: '/health' });
+      expect(res.headers['x-content-type-options']).toBe('nosniff');
+      expect(res.headers['x-frame-options']).toBeDefined();
+    });
+
+    it('allows the browser to send Authorization and X-Business-Id', async () => {
+      const res = await app.inject({
+        method: 'OPTIONS',
+        url: '/v1/business',
+        headers: {
+          origin: 'http://localhost:5173',
+          'access-control-request-method': 'GET',
+          'access-control-request-headers': 'authorization,x-business-id',
+        },
+      });
+      expect(res.statusCode).toBeLessThan(300);
+      const allowed = String(res.headers['access-control-allow-headers']).toLowerCase();
+      expect(allowed).toContain('x-business-id');
+      expect(allowed).toContain('authorization');
+    });
+
+    it('does not allow other origins', async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/health',
+        headers: { origin: 'https://evil.example' },
+      });
+      expect(res.headers['access-control-allow-origin']).toBeUndefined();
+    });
+  });
+});
+
+describe('rate limiting (no database)', () => {
+  it('returns 429 with a Retry-After header once the limit is exceeded', async () => {
+    const limited = await buildApp({ env, logger: createLogger(env), db: fakeDb, rateLimit: true });
+    const statuses: number[] = [];
+    let last;
+    for (let i = 0; i < 12; i += 1) {
+      last = await limited.inject({
+        method: 'POST',
+        url: '/v1/businesses',
+        headers: auth,
+        payload: {},
+      });
+      statuses.push(last.statusCode);
+    }
+    expect(statuses.slice(0, 10).every((s) => s === 400)).toBe(true);
+    expect(statuses.slice(10)).toEqual([429, 429]);
+    expect(last?.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } });
+    expect(last?.headers['retry-after']).toBeDefined();
+    await limited.close();
+  });
+});

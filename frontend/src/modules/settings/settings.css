@@ -118,3 +118,26 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.business-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.business-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.business-form__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 720px) {
+  .business-form__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

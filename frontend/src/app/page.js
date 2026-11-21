@@ -21,6 +21,8 @@
  * @typedef {{
  *   theme: import('../core/theme/theme.js').ThemeController,
  *   status: import('./services/system-status.js').SystemStatusStore,
+ *   auth: import('../core/auth/auth-store.js').AuthStore,
+ *   workspace: import('../core/auth/workspace-store.js').WorkspaceStore,
  * }} AppServices
  *
  * @typedef {{

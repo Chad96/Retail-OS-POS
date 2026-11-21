@@ -15,6 +15,18 @@ export function createServiceRoleClient(
 }
 
 /**
+ * Anonymous client used only to verify access tokens with Supabase Auth
+ * (`auth.getUser(token)`). It holds no session and never queries data.
+ */
+export function createAuthVerifierClient(
+  env: Pick<Env, 'SUPABASE_URL' | 'SUPABASE_ANON_KEY'>,
+): SupabaseClient {
+  return createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+/**
  * Request-scoped client authenticated as the calling user. RLS policies
  * apply. Use this for any read/write that should be constrained by the
  * user's own database permissions rather than the service role.

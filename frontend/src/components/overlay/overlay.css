@@ -89,6 +89,13 @@ html.has-open-dialog {
   display: none;
 }
 
+/* Vertical stack for a form inside a modal or drawer body. */
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
 /* Modal: centred card */
 .overlay--modal {
   --modal-w: 32rem;

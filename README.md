@@ -2,17 +2,17 @@
 
 A modular, offline-aware Point of Sale and retail management platform for small and medium-sized retailers, initially targeting South Africa.
 
-> **Status:** Phase 1 — design system, app shell, routing and reusable components. No business modules (products, checkout, inventory, etc.) work yet; their screens state which phase delivers them. See [docs/CLAUDE_MASTER_PROMPT.md](docs/CLAUDE_MASTER_PROMPT.md) for the full specification and phase roadmap.
+> **Status:** Phase 2 — accounts, businesses, branches, employees, roles and database-level tenant isolation. Sign-in, business set-up, branch and staff management and the audit log work end to end. Products, checkout, inventory and the rest of the business modules are not built yet; their screens state which phase delivers them. See [docs/CLAUDE_MASTER_PROMPT.md](docs/CLAUDE_MASTER_PROMPT.md) for the full specification and phase roadmap.
 
 ## Stack
 
 | Layer | Technology |
 | --- | --- |
 | Frontend | Vite + Vanilla JavaScript (ES Modules) + HTML5/CSS3, installable PWA, Lucide icons, Inter font |
-| Backend | Node.js + TypeScript + Fastify, REST API, Zod validation |
-| Database/Identity | Supabase PostgreSQL + Supabase Auth, Row Level Security |
+| Backend | Node.js + TypeScript + Fastify, REST API, Zod validation, rate limiting |
+| Database/Identity | Supabase PostgreSQL + Supabase Auth, Row Level Security, SQL migrations |
 | Logging | Pino (structured JSON in production, pretty-printed in development) |
-| Testing | Vitest (unit/integration; jsdom for the frontend), Playwright (e2e against the production build) |
+| Testing | Vitest (unit, and integration against a real local Postgres), Playwright (end-to-end against the real stack) |
 
 Architecture is a **modular monolith** — one deployable backend, cleanly separated business domains. See [docs/architecture/overview.md](docs/architecture/overview.md).
 
@@ -22,16 +22,17 @@ Architecture is a **modular monolith** — one deployable backend, cleanly separ
 retailos-pos/
 ├── frontend/         Vite + Vanilla JS PWA
 ├── backend/          Fastify + TypeScript API
-├── supabase/         SQL migrations, seed data, CLI config
+├── supabase/         SQL migrations, CLI config (local stack settings)
 ├── docs/             Architecture, API, database, deployment, hardware, ADRs
-├── tests/            Cross-cutting e2e / integration tests
+├── tests/e2e/        Playwright end-to-end tests (real browser, backend and database)
 └── .github/workflows CI
 ```
 
 ## Prerequisites
 
 - Node.js 22.22+ or 24.15+ (24 LTS recommended; the frontend test tooling requires it) and npm 10+
-- A Supabase project (or the Supabase CLI for local development) — required even in Phase 0 because the backend validates its presence at startup
+- A Supabase project for real use, plus its keys (see below)
+- **Docker Desktop** and the [Supabase CLI](https://supabase.com/docs/guides/cli) for the database, integration and end-to-end tests (they run a throwaway Supabase locally and never touch your hosted project)
 
 ## Setup
 
@@ -42,7 +43,9 @@ cp .env.example backend/.env
 cp .env.example frontend/.env   # only VITE_-prefixed vars are read
 ```
 
-Edit `backend/.env` and `frontend/.env` with real Supabase project values. `SUPABASE_SERVICE_ROLE_KEY` must only ever exist in `backend/.env` — never in the frontend.
+Edit both files with your Supabase project's values (Supabase dashboard → Project Settings → API Keys). The URL and the public (anon/publishable) key go in both files. `SUPABASE_SERVICE_ROLE_KEY` (the secret key) must only ever exist in `backend/.env` — never in the frontend, a chat or a commit. Both `.env` files are git-ignored.
+
+Then apply the database schema to your Supabase project: see [docs/deployment/README.md](docs/deployment/README.md) (`supabase link` + `supabase db push`).
 
 ## Running the apps
 
@@ -52,18 +55,28 @@ npm run dev:backend     # backend only
 npm run dev:frontend    # frontend only
 ```
 
-Visit http://localhost:5173 for the back office, http://localhost:5173/pos for the cashier screen, and (development builds only) http://localhost:5173/dev/components for the component library. The top-bar status pill checks the backend's `/health` endpoint. Swagger/OpenAPI docs are served at http://localhost:4000/docs.
+Visit http://localhost:5173 and create an account; you will be guided through setting up your business. `/pos` is the cashier screen layout. Development builds also serve a component library at `/dev/components`. Swagger/OpenAPI docs are at http://localhost:4000/docs.
+
+**Developing against a local database instead of your hosted project** (safe to experiment; needs Docker):
+
+```bash
+npm run db:start        # local Supabase in Docker, migrations applied
+supabase status -o env  # prints the local URL and keys to put in backend/.env and frontend/.env
+npm run db:stop
+```
+
+> Stop any running dev servers before running `npm install` — on Windows they lock files in `node_modules` and the install silently half-completes.
 
 ## Quality checks
 
 ```bash
-npm run lint             # ESLint across frontend + backend
-npm run format:check     # Prettier check
-npm run typecheck        # TypeScript, backend
-npm test                 # Vitest, backend + frontend
-npm run test:frontend    # Vitest (jsdom), frontend only
-npm run test:e2e         # Playwright against the production build (run `npx playwright install chromium` once first)
-npm run build            # production build, both workspaces
+npm run lint              # ESLint across the repo
+npm run format:check      # Prettier check
+npm run typecheck         # TypeScript, backend
+npm test                  # Unit tests: backend + frontend (no Docker needed)
+npm run test:integration  # Row Level Security + API tests against local Supabase (needs `npm run db:start`)
+npm run test:e2e          # Browser journeys against the real stack (needs `npm run db:start` and `npx playwright install chromium` once)
+npm run build             # production build, both workspaces
 ```
 
 ## Environment variables
@@ -72,15 +85,19 @@ See [.env.example](.env.example) for the full list. The backend fails fast at st
 
 ## What's deliberately not here yet
 
-- No business modules (auth, products, checkout, inventory, etc.) — Phase 2 onward. The POS screen is the cashier *layout* only; its controls are disabled until Phases 3–4.
-- No sign-in — every screen is reachable without authentication until Phase 2.
-- No database schema or migrations — Phase 2/3.
-- No full offline transaction engine (IndexedDB queue, sync, conflict resolution) — only PWA installability and app-shell caching exist today. See [docs/architecture/pwa-foundation.md](docs/architecture/pwa-foundation.md).
+- Products, inventory, checkout, payments, registers, suppliers, customers, reports — Phases 3–8. The POS screen is the cashier *layout* only; its controls are disabled until Phases 3–4.
+- Password reset, profile editing and emailed invitations (invitation links are copied and sent by hand). See "Known limitations" in [docs/architecture/auth-and-tenancy.md](docs/architecture/auth-and-tenancy.md).
+- A screen for the audit log (entries are recorded already).
+- The offline transaction engine (IndexedDB queue, sync, conflict resolution) — only PWA installability and app-shell caching exist today. See [docs/architecture/pwa-foundation.md](docs/architecture/pwa-foundation.md).
 
 ## Documentation
 
 - [docs/architecture/overview.md](docs/architecture/overview.md) — module convention, backend structure.
-- [docs/architecture/frontend.md](docs/architecture/frontend.md) — design system, components, router, page lifecycle, how to add a screen.
+- [docs/architecture/auth-and-tenancy.md](docs/architecture/auth-and-tenancy.md) — sign-in, businesses, roles and permissions, how every request is authorised, how to add tenant-safe features.
+- [docs/architecture/frontend.md](docs/architecture/frontend.md) — design system, components, router, route guards, page lifecycle, how to add a screen.
 - [docs/architecture/pwa-foundation.md](docs/architecture/pwa-foundation.md) — what the PWA scaffolding does and does not do.
+- [docs/database/README.md](docs/database/README.md) — schema, ERD, row level security, migrations.
+- [docs/api/README.md](docs/api/README.md) — endpoint reference.
+- [docs/deployment/README.md](docs/deployment/README.md) — environment variables and the hosted Supabase checklist.
 - [docs/decisions/](docs/decisions/) — Architecture Decision Records.
 - [docs/CLAUDE_MASTER_PROMPT.md](docs/CLAUDE_MASTER_PROMPT.md) — full engineering specification and working agreement.

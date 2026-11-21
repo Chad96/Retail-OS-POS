@@ -1,0 +1,53 @@
+.alert {
+  --alert-bg: var(--color-info-soft);
+  --alert-fg: var(--color-info-soft-text);
+  --alert-accent: var(--color-info);
+
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--alert-bg);
+  color: var(--alert-fg);
+  font-size: var(--text-base);
+}
+
+.alert__icon {
+  display: inline-flex;
+  padding-top: 1px;
+  color: var(--alert-accent);
+}
+
+.alert__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.alert__title {
+  font-weight: var(--weight-semibold);
+}
+
+.alert__message {
+  text-wrap: pretty;
+}
+
+.alert--success {
+  --alert-bg: var(--color-success-soft);
+  --alert-fg: var(--color-success-soft-text);
+  --alert-accent: var(--color-success);
+}
+
+.alert--warning {
+  --alert-bg: var(--color-warning-soft);
+  --alert-fg: var(--color-warning-soft-text);
+  --alert-accent: var(--color-warning);
+}
+
+.alert--danger {
+  --alert-bg: var(--color-danger-soft);
+  --alert-fg: var(--color-danger-soft-text);
+  --alert-accent: var(--color-danger);
+}

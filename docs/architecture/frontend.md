@@ -1,6 +1,6 @@
-# Frontend architecture (Phase 1)
+# Frontend architecture (Phases 1–2)
 
-Vanilla JavaScript ES modules, bundled by Vite. No framework (see [ADR 0001](../decisions/0001-core-technology-stack.md) and [ADR 0003](../decisions/0003-frontend-ui-architecture.md)).
+Vanilla JavaScript ES modules, bundled by Vite. No framework (see [ADR 0001](../decisions/0001-core-technology-stack.md) and [ADR 0003](../decisions/0003-frontend-ui-architecture.md)). Sign-in and tenancy are covered in [auth-and-tenancy.md](./auth-and-tenancy.md).
 
 ## Directory layout
 
@@ -12,17 +12,23 @@ frontend/src/
     dom/h.js              Safe DOM builder (h, cx, uniqueId)
     router/router.js      History-API router
     theme/theme.js        Light/dark/system theme controller
-    format/money.js       ZAR display formatting from integer cents
-    api/, events/, offline/, storage/   (Phase 0)
+    format/               money.js (ZAR from integer cents), date.js
+    auth/                 supabase-client, auth-store (who is signed in), workspace-store
+                          (businesses, role, permissions, active business/branch)
+    api/                  client.js (token + business header, 401/503 handling), resources.js
+    forms/                validators.js, api-errors.js (server field errors -> form fields)
+    router/               router.js, safe-next.js (open-redirect protection)
+    events/, offline/, storage/   (Phase 0)
   components/             Generic, reusable UI — no business knowledge
   app/                    Shell: bootstrap, routes, layouts, shared app chrome
     app.js                Services + router + layout switching + page lifecycle
     routes.js             Route table (lazy-loaded pages, nav metadata)
     page.js               Page contract (JSDoc types)
-    layouts/              app-layout (back office), pos-layout (cashier)
-    components/           Navigation, status pill, theme menu, brand, skip link
+    guards.js             Route guard: sign-in, business membership, permissions
+    layouts/              app-layout (back office), pos-layout (cashier), auth-layout (sign-in etc.)
+    components/           Navigation, status pill, theme menu, user menu, branch switcher, brand, skip link
     services/             system-status store, service-worker update toast
-    pages/                Coming-soon, not-found, shared page CSS
+    pages/                Coming-soon, not-found, no-access, connection-problem, shared page CSS
   modules/<domain>/       Feature screens; each owns its JS and CSS
 ```
 
@@ -71,16 +77,34 @@ In development, every component and state is shown at **`/dev/components`**. Tha
 
 ## Routing and page lifecycle
 
-Routes are declared in [routes.js](../../frontend/src/app/routes.js) with `path`, `title`, `layout` (`app` or `pos`), optional `nav` metadata (sidebar section + icon) and a lazy `load()` — every screen is its own chunk.
+Routes are declared in [routes.js](../../frontend/src/app/routes.js) with `path`, `title`, `layout` (`app`, `pos` or `auth`), `access`, an optional `permission`, optional `nav` metadata (sidebar section + icon) and a lazy `load()` — every screen is its own chunk.
+
+**Access levels** (`access`, default `business`), enforced by the route guard in [guards.js](../../frontend/src/app/guards.js):
+
+| `access` | Who | Used by |
+| --- | --- | --- |
+| `guest` | Signed-out only; signed-in users go to `/` (or a safe `?next`) | sign in, sign up |
+| `public` | Anyone; the page decides what to show | invitation links |
+| `auth` | Any signed-in user, even without a business | onboarding, connection problem |
+| `business` | Signed in **and** a member of a business; optionally needs `permission` | everything else |
+
+Signed-out visitors are sent to `/login?next=<where they were going>`; `next` is validated by `safeNext` (same-site paths only, never the auth screens) so a crafted link cannot redirect users off-site. People with no business are sent to onboarding; people lacking a route's permission see a "no access" page. **Guards and hidden buttons only steer people — the backend independently authorises every request.**
 
 On each navigation `app.js`:
 
-1. Calls the previous page's cleanup function and aborts its `AbortSignal`.
-2. Swaps the layout if the new route uses a different one (e.g. back office → till).
-3. Renders the page into the layout's outlet.
-4. Updates `document.title`, active nav state and breadcrumb, then moves focus to the page's `<h1>` (not on first load) so screen readers announce the change.
+1. Runs the guard (waits for the stored session to be read; loads the workspace if needed).
+2. Calls the previous page's cleanup function and aborts its `AbortSignal`.
+3. Swaps the layout if the new route uses a different one (e.g. back office → till → sign-in).
+4. Renders the page into the layout's outlet. If the page redirects while rendering, the stale page is cleaned up rather than registered.
+5. Updates `document.title`, active nav state and breadcrumb, then moves focus to the page's `<h1>` (not on first load) so screen readers announce the change.
 
-Chunk load failures (e.g. offline before a screen was ever downloaded) render an error state with a retry. Superseded navigations are dropped. `beforeEach` guards are supported by the router and will carry the Phase 2 auth checks.
+Chunk load failures (e.g. offline before a screen was ever downloaded) render an error state with a retry. Superseded navigations are dropped. Signing out (or a 401 from the API) clears the workspace and returns to `/login`; a 503 never signs anyone out.
+
+### Session and workspace state
+
+- **auth-store** — who is signed in (Supabase Auth). Applies a successful sign-in immediately so the next navigation sees it.
+- **workspace-store** — fetched from `GET /v1/me`: the businesses the user belongs to, role and permissions, the active business (remembered on this device) and its branches. `workspace.can('permission')` is for **showing or hiding UI only**.
+- The API client sends the access token, and `X-Business-Id` for business-scoped calls; the server verifies both.
 
 ### Adding a screen
 
@@ -107,13 +131,16 @@ Every screen must provide loading, empty, error, success and disabled states (ma
 ## Layouts and responsiveness
 
 - **Back office** (`app-layout`): ≥ 1200px full sidebar (user can collapse it to an icon rail, remembered per device); 768–1199px icon rail with tooltips; < 768px the sidebar is replaced by a menu button that opens navigation in a drawer.
-- **Cashier** (`pos-layout`): minimal top bar (back to back office, connection status, theme) so the scanner input, product grid, cart, totals and pay action get the whole screen. Below 900px the cart summary stacks under the product area with totals and the pay button always visible.
+- **Cashier** (`pos-layout`): minimal top bar (back to back office, connection status, branch, theme, account menu) so the scanner input, product grid, cart, totals and pay action get the whole screen. Below 900px the cart summary stacks under the product area with totals and the pay button always visible.
+- **Account screens** (`auth-layout`): a centred card for sign in, sign up, onboarding and invitation links.
+
+The top bar of the back-office and cashier layouts shows the branch switcher (a per-business, per-device convenience) and the account menu (identity and role, switch business, add another business, sign out). The sidebar lists only screens the user's role can open.
 
 The connection pill combines `navigator.onLine` with a `/health` check (every 60s while visible, and immediately on reconnect), because "has a network" is not the same as "can reach the server".
 
 ## Testing
 
-- **Unit (Vitest + jsdom):** `frontend/src/**/*.test.js` — DOM builder, router, theme, money formatting, and behaviour/accessibility contracts of each interactive component. `npm run test:frontend`.
-- **End-to-end (Playwright):** `tests/e2e/` — runs against the production build (`vite preview`) on desktop and mobile Chrome profiles; `/health` is stubbed. Covers navigation, focus management, deep links, 404s, theme persistence, mobile drawer, POS layout and the dev-route exclusion. `npm run test:e2e`.
+- **Unit (Vitest + jsdom):** `frontend/src/**/*.test.js` — DOM builder, router, theme, formatting, auth and workspace stores, route guards, API client, redirect safety, form validation, and behaviour/accessibility contracts of each interactive component. `npm run test:frontend`.
+- **End-to-end (Playwright):** `tests/e2e/` — runs the **whole system**: the built frontend (`vite preview`), the built backend, and a local Supabase database and auth server in Docker, on desktop and mobile Chrome profiles. Nothing is stubbed. Test accounts are created directly in the local auth database (fast); sign-up, sign-in, invitations, branches, business settings, tenant separation and the app shell are exercised through the real screens, including multi-person flows with separate browsers. Needs `npm run db:start` first; uses 3 workers because the local auth database times out under heavier parallel load. `npm run test:e2e`.
 
 Not yet covered: automated axe accessibility scans and visual regression snapshots — candidates once real data screens land.

@@ -8,6 +8,12 @@ const envSchema = z.object({
   SUPABASE_ANON_KEY: z.string().min(1),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
   CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
+  // Leave on in every real environment. Only automated end-to-end runs turn
+  // it off, because they create many businesses from a single IP address.
+  RATE_LIMIT_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
 });
 
 export type Env = z.infer<typeof envSchema>;

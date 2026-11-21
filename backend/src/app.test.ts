@@ -12,6 +12,7 @@ const testEnv: Env = {
   SUPABASE_ANON_KEY: 'anon-key',
   SUPABASE_SERVICE_ROLE_KEY: 'service-role-key',
   CORS_ORIGIN: 'http://localhost:5173',
+  RATE_LIMIT_ENABLED: true,
 };
 
 describe('app', () => {

@@ -1,9 +1,11 @@
 import { h } from '../../core/dom/h.js';
 import { createButton } from '../../components/button/button.js';
 import { createBrand } from '../components/brand.js';
+import { createBranchSwitcher } from '../components/branch-switcher.js';
 import { createSkipLink } from '../components/skip-link.js';
 import { createStatusIndicator } from '../components/status-indicator.js';
 import { createThemeMenu } from '../components/theme-menu.js';
+import { createUserMenu } from '../components/user-menu.js';
 import './pos-layout.css';
 
 /**
@@ -13,9 +15,15 @@ import './pos-layout.css';
  *
  * @param {{ router: import('../../core/router/router.js').Router, services: import('../page.js').AppServices }} options
  */
-export function createPosLayout({ services }) {
+export function createPosLayout({ router, services }) {
   const statusIndicator = createStatusIndicator(services.status);
+  const branchSwitcher = createBranchSwitcher(services.workspace);
   const themeMenu = createThemeMenu(services.theme);
+  const userMenu = createUserMenu({
+    auth: services.auth,
+    workspace: services.workspace,
+    router,
+  });
   const outlet = h('main', { class: 'pos-outlet', id: 'main', tabindex: '-1' });
 
   const el = h(
@@ -34,7 +42,14 @@ export function createPosLayout({ services }) {
       }),
       h('span', { class: 'pos-topbar__divider', 'aria-hidden': 'true' }),
       createBrand({ asLink: false }),
-      h('div', { class: 'pos-topbar__actions' }, statusIndicator.el, themeMenu.el),
+      h(
+        'div',
+        { class: 'pos-topbar__actions' },
+        statusIndicator.el,
+        branchSwitcher.el,
+        themeMenu.el,
+        userMenu.el,
+      ),
     ),
     outlet,
   );
@@ -45,7 +60,9 @@ export function createPosLayout({ services }) {
     update() {},
     destroy() {
       statusIndicator.destroy();
+      branchSwitcher.destroy();
       themeMenu.destroy();
+      userMenu.destroy();
     },
   };
 }

@@ -28,6 +28,12 @@ export default [
     },
   },
   {
+    // Integration tests assert on parsed JSON responses; typing each payload
+    // would add noise without protecting anything.
+    files: ['backend/tests/**/*.ts'],
+    rules: { '@typescript-eslint/no-explicit-any': 'off' },
+  },
+  {
     files: ['frontend/**/*.js'],
     languageOptions: {
       ecmaVersion: 2022,
@@ -44,7 +50,15 @@ export default [
     },
   },
   {
-    files: ['**/*.config.js', 'eslint.config.js', 'frontend/scripts/**/*.mjs', 'tests/e2e/**/*.js'],
+    // Playwright tests run in Node, but the functions passed to `page.evaluate`
+    // execute inside the browser, so both sets of globals are valid here.
+    files: ['tests/e2e/**/*.js'],
+    languageOptions: {
+      globals: { ...globals.node, ...globals.browser },
+    },
+  },
+  {
+    files: ['**/*.config.js', 'eslint.config.js', 'frontend/scripts/**/*.mjs'],
     languageOptions: {
       globals: { ...globals.node },
     },

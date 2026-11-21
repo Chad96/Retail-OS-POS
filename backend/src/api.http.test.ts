@@ -92,6 +92,8 @@ describe('HTTP edge behaviour (no database)', () => {
       ['GET', '/v1/products'],
       ['GET', '/v1/products/export'],
       ['POST', '/v1/products/import'],
+      ['PUT', '/v1/products/3f2504e0-4f89-41d3-9a0c-0305e82c3301/image'],
+      ['DELETE', '/v1/products/3f2504e0-4f89-41d3-9a0c-0305e82c3301/image'],
       ['GET', '/v1/products/3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
       ['POST', '/v1/products'],
       ['PATCH', '/v1/products/3f2504e0-4f89-41d3-9a0c-0305e82c3301'],

@@ -42,6 +42,18 @@ All endpoints except `/health` require `Authorization: Bearer <Supabase access t
 | `POST /v1/stock/adjustments` | business, `inventory.adjust` | Add or remove stock with a reason; refuses to go below zero |
 | `POST /v1/stock/movements/:movementId/reverse` | business, `inventory.adjust` | Undo a movement with a new reversing movement (once only) |
 | `PUT /v1/stock/reorder-level` | business, `inventory.adjust` | Set or clear (null) the low-stock level for an item in a branch |
+| `GET /v1/transfers?branchId=` | business, `inventory.view` | Transfers sent from or arriving at a branch (`status`, paginate) |
+| `GET /v1/transfers/:transferId` | business, `inventory.view` | One transfer with items sent and received |
+| `POST /v1/transfers` | business, `inventory.adjust` | Send stock to another branch (leaves the source immediately; all or nothing) |
+| `POST /v1/transfers/:transferId/receive` | business, `inventory.adjust` | Confirm what arrived; list only items that came up short; once only |
+| `POST /v1/transfers/:transferId/cancel` | business, `inventory.adjust` | Cancel an in-transit transfer; the stock returns to the sender |
+| `GET /v1/stocktakes?branchId=` | business, `inventory.view` | Stocktakes for a branch (`status`, paginate) |
+| `GET /v1/stocktakes/:stocktakeId` | business, `inventory.view` | One stocktake with progress (items, counted, with a difference) |
+| `GET /v1/stocktakes/:stocktakeId/lines` | business, `inventory.view` | Its items with expected, counted and difference; `filter=uncounted|variance`, search, paginate |
+| `POST /v1/stocktakes` | business, `inventory.adjust` | Start counting a branch (optionally one category); one at a time per branch |
+| `PUT /v1/stocktakes/:stocktakeId/counts` | business, `inventory.adjust` | Record (or clear with null) the count for one item |
+| `POST /v1/stocktakes/:stocktakeId/complete` | business, `inventory.adjust` | Apply the differences found; all or nothing; once only |
+| `POST /v1/stocktakes/:stocktakeId/cancel` | business, `inventory.adjust` | Discard the count; no stock changes |
 
 ## Adding endpoints
 

@@ -14,6 +14,7 @@ import { createTable } from '../../components/table/table.js';
 import { unitLabel } from '../products/catalogue-options.js';
 import { openAdjustStockDialog, openReorderLevelDialog } from './adjust-dialog.js';
 import { openStockHistoryDialog } from './history-dialog.js';
+import { createInventoryNav } from './inventory-nav.js';
 import { itemName } from './stock-options.js';
 import '../products/products.css'; // shared toolbar and badge-row styles
 import './inventory.css';
@@ -333,6 +334,7 @@ export default {
           title: 'Inventory',
           description: 'How much you have of each item, branch by branch.',
         }),
+        createInventoryNav('stock'),
         ...(branch ? [heading, toolbar, content] : [noBranch]),
       );
     };

@@ -17,6 +17,7 @@ import { createTable } from '../../components/table/table.js';
 import { toast } from '../../components/toast/toast.js';
 import { openCategoriesDialog } from './categories-dialog.js';
 import { openCsvImportDialog } from './csv-import-dialog.js';
+import { createProductThumb } from './product-thumb.js';
 import { openCreateProductDialog } from './product-dialog.js';
 import { unitLabel } from './catalogue-options.js';
 import './products.css';
@@ -124,13 +125,18 @@ export default {
           render: (product) =>
             h(
               'div',
-              { class: 'person' },
-              h('a', { class: 'person__name', href: `/products/${product.id}` }, product.name),
+              { class: 'product-cell' },
+              createProductThumb({ imageUrl: product.imageUrl, size: 'sm' }),
               h(
-                'span',
-                { class: 'person__email' },
-                product.defaultVariant?.sku ?? 'No variants',
-                product.variantCount > 1 ? ` + ${product.variantCount - 1} more variants` : '',
+                'div',
+                { class: 'person' },
+                h('a', { class: 'person__name', href: `/products/${product.id}` }, product.name),
+                h(
+                  'span',
+                  { class: 'person__email' },
+                  product.defaultVariant?.sku ?? 'No variants',
+                  product.variantCount > 1 ? ` + ${product.variantCount - 1} more variants` : '',
+                ),
               ),
             ),
         },

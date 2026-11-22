@@ -33,7 +33,7 @@ import { apiDownload, apiRequest } from './client.js';
  *   isDefault: boolean, isActive: boolean, barcodes: Array<{ id: string, code: string }>, vat: Vat,
  * }} Variant
  * @typedef {{
- *   id: string, name: string, category: { id: string, name: string } | null,
+ *   id: string, name: string, imageUrl: string | null, category: { id: string, name: string } | null,
  *   taxCategory: { id: string, name: string }, unit: string, trackStock: boolean, isActive: boolean,
  *   variantCount: number,
  *   defaultVariant: { id: string, sku: string, sellingPriceCents: number, costPriceCents: number | null } | null,
@@ -41,7 +41,7 @@ import { apiDownload, apiRequest } from './client.js';
  * }} ProductSummary
  * @typedef {{ items: ProductSummary[], total: number, page: number, pageSize: number }} ProductList
  * @typedef {{
- *   id: string, name: string, description: string | null,
+ *   id: string, name: string, imageUrl: string | null, description: string | null,
  *   category: { id: string, name: string } | null,
  *   taxCategory: { id: string, name: string, treatment: string, currentRateBps: number | null },
  *   unit: string, trackStock: boolean, isActive: boolean, version: number,
@@ -526,4 +526,29 @@ export const importProductsCsv = (csvText, { dryRun, updateExisting }) =>
     business: true,
     body: csvText,
     headers: { 'Content-Type': 'text/csv' },
+  });
+
+// ---- Product pictures (Phase 3c) --------------------------------------------
+
+/**
+ * Uploads the product's main picture (JPEG, PNG or WebP, up to 5 MB). The
+ * server checks it and shrinks it; the file's own type is only a hint.
+ *
+ * @param {string} productId
+ * @param {File} file
+ * @returns {Promise<{ imageUrl: string | null }>}
+ */
+export const uploadProductImage = (productId, file) =>
+  apiRequest(`/v1/products/${encodeURIComponent(productId)}/image`, {
+    method: 'PUT',
+    business: true,
+    body: file,
+    headers: { 'Content-Type': file.type },
+  });
+
+/** @param {string} productId */
+export const removeProductImage = (productId) =>
+  apiRequest(`/v1/products/${encodeURIComponent(productId)}/image`, {
+    method: 'DELETE',
+    business: true,
   });

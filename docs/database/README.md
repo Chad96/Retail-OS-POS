@@ -71,7 +71,7 @@ erDiagram
 | `tax_categories` | VAT categories (standard, zero-rated, exempt) | with `products.view` |
 | `tax_rates` | Dated, append-only VAT rates in basis points | with `products.view` |
 | `categories` | Product categories (archived, never deleted) | with `products.view` |
-| `products` | What you sell: name, category, VAT category, unit, stock tracking | with `products.view` |
+| `products` | What you sell: name, category, VAT category, unit, stock tracking, and `image_path` (the picture's object path in the private `product-images` bucket) | with `products.view` |
 | `product_variants` | The sellable unit: SKU (unique per business, case-insensitive) and selling price in cents (VAT-inclusive) | with `products.view` |
 | `variant_costs` | Cost price, kept apart so it needs a stricter permission | with `products.view_costs` |
 | `barcodes` | Several per variant, unique per business | with `products.view` |
@@ -106,6 +106,8 @@ Callable only by `service_role` (revoked from `public`, `anon`, `authenticated`)
 | `create_stock_transfer`, `receive_stock_transfer`, `cancel_stock_transfer` | Transfers: send (all or nothing), confirm what arrived (once), cancel (stock returns); each locks the transfer and writes ledger lines and audit together |
 | `start_stocktake`, `record_stocktake_count`, `complete_stocktake`, `cancel_stocktake` | Stocktakes: one counting per branch, expected remembered per item, completion applies only the difference |
 | `search_stocktake_lines`, `stocktake_progress` | Read-only stocktake lines and progress, run as the caller so RLS applies |
+| `import_products` | Applies a whole validated CSV in one transaction using `create_product` / `update_product` / `update_variant`; a preview raises `RO005` carrying the result, so everything it did is rolled back |
+| `set_product_image` | The only way `image_path` changes: re-checks permission, accepts only `<business>/<product>/<name>.webp`, audits, returns the replaced path |
 | `search_stock`, `stock_summary` | Read-only branch stock search and totals, run as the caller so RLS applies (cost columns are null without `products.view_costs`) |
 | `search_products` | Read-only search (name/SKU substring, barcode prefix) with an exact total, run as the caller so RLS applies |
 

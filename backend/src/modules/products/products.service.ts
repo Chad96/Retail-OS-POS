@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { recordAudit } from '../../core/audit/audit.js';
 import type { BusinessContext } from '../../core/auth/auth.types.js';
 import { ConflictError, NotFoundError } from '../../core/errors/app-error.js';
+import { signProductImages } from '../../core/storage/product-images.js';
 import { vatPortionCents } from '../../core/money/vat.js';
 import { listTaxCategories } from '../tax-categories/tax-categories.service.js';
 import {
@@ -87,9 +88,10 @@ async function buildDetail(
     listTaxCategories(db.userDb, db.service, business),
   ]);
   const variantIds = variants.map((v) => v.id);
-  const [barcodes, costs] = await Promise.all([
+  const [barcodes, costs, images] = await Promise.all([
     loadBarcodes(db.userDb, businessId, variantIds),
     canSeeCosts(business) ? loadCosts(db.userDb, businessId, variantIds) : Promise.resolve(null),
+    signProductImages(db.service, product.image_path ? [product.image_path] : []),
   ]);
 
   const tax = taxCategories.find((t) => t.id === product.tax_category_id);
@@ -103,6 +105,7 @@ async function buildDetail(
   return {
     id: product.id,
     name: product.name,
+    imageUrl: product.image_path ? (images.get(product.image_path) ?? null) : null,
     description: product.description,
     category: product.category_id
       ? { id: product.category_id, name: categoryNames.get(product.category_id) ?? '' }
@@ -129,10 +132,14 @@ export async function listProducts(
   const { ids, total } = await searchProducts(db.userDb, businessId, query);
   const products = await loadProducts(db.userDb, businessId, ids);
 
-  const [variants, categoryNames, taxCategories] = await Promise.all([
+  const [variants, categoryNames, taxCategories, images] = await Promise.all([
     loadVariants(db.userDb, businessId, ids),
     loadCategoryNames(db.userDb, businessId),
     listTaxCategories(db.userDb, db.service, business),
+    signProductImages(
+      db.service,
+      products.flatMap((p) => (p.image_path ? [p.image_path] : [])),
+    ),
   ]);
   const costs = canSeeCosts(business)
     ? await loadCosts(
@@ -151,6 +158,7 @@ export async function listProducts(
     return {
       id: product.id,
       name: product.name,
+      imageUrl: product.image_path ? (images.get(product.image_path) ?? null) : null,
       category: product.category_id
         ? { id: product.category_id, name: categoryNames.get(product.category_id) ?? '' }
         : null,

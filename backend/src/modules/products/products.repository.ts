@@ -9,6 +9,7 @@ export interface ProductRow {
   description: string | null;
   category_id: string | null;
   tax_category_id: string;
+  image_path: string | null;
   unit: string;
   track_stock: boolean;
   is_active: boolean;
@@ -34,7 +35,7 @@ export interface BarcodeRow {
 }
 
 const PRODUCT_COLUMNS =
-  'id, name, description, category_id, tax_category_id, unit, track_stock, is_active, version, created_at, updated_at';
+  'id, name, description, category_id, tax_category_id, image_path, unit, track_stock, is_active, version, created_at, updated_at';
 const VARIANT_COLUMNS = 'id, product_id, name, sku, selling_price_cents, is_default, is_active';
 
 /** Escapes LIKE wildcards so a user's text is matched literally. */

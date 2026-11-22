@@ -29,7 +29,7 @@
     "test:frontend": "npm run test --workspace=frontend",
     "test:e2e": "playwright test",
     "test:integration": "npm run test:integration --workspace=backend",
-    "db:start": "supabase start -x realtime,storage-api,imgproxy,edge-runtime,logflare,vector,studio,mailpit,postgres-meta,supavisor",
+    "db:start": "supabase start -x realtime,imgproxy,edge-runtime,logflare,vector,studio,mailpit,postgres-meta,supavisor",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset"
   },

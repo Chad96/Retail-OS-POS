@@ -121,6 +121,8 @@ export interface VariantDto {
 export interface ProductSummaryDto {
   id: string;
   name: string;
+  /** A short-lived link to the product's picture, or null if it has none. */
+  imageUrl: string | null;
   category: { id: string; name: string } | null;
   taxCategory: { id: string; name: string };
   unit: string;
@@ -148,6 +150,8 @@ export interface ProductListDto {
 export interface ProductDetailDto {
   id: string;
   name: string;
+  /** A short-lived link to the product's picture, or null if it has none. */
+  imageUrl: string | null;
   description: string | null;
   category: { id: string; name: string } | null;
   taxCategory: TaxCategoryRef;

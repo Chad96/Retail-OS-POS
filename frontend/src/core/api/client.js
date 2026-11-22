@@ -90,6 +90,44 @@ export async function apiRequest(path, options = {}) {
   return payload;
 }
 
+/**
+ * Downloads a file (for example a CSV export) with the signed-in user's token.
+ * The server names the file; `fallbackName` is used if it does not.
+ *
+ * @param {string} path
+ * @param {{ business?: boolean, fallbackName?: string }} [options]
+ * @returns {Promise<{ blob: Blob, filename: string }>}
+ */
+export async function apiDownload(path, options = {}) {
+  const { business = true, fallbackName = 'download' } = options;
+
+  /** @type {Record<string, string>} */
+  const requestHeaders = {};
+  const token = await hooks.getAccessToken();
+  if (token) requestHeaders.Authorization = `Bearer ${token}`;
+  if (business) {
+    const businessId = hooks.getBusinessId();
+    if (businessId) requestHeaders['X-Business-Id'] = businessId;
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, { headers: requestHeaders });
+  if (!response.ok) {
+    if (response.status === 401) hooks.onUnauthorized();
+    const isJson = response.headers.get('content-type')?.includes('application/json');
+    const payload = isJson ? await response.json() : undefined;
+    throw new ApiError(
+      payload?.error?.message ?? `Download failed with ${response.status}`,
+      response.status,
+      payload?.error?.details,
+      payload?.error?.code,
+    );
+  }
+
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const filename = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? fallbackName;
+  return { blob: await response.blob(), filename };
+}
+
 export function getHealth() {
   return apiRequest('/health');
 }

@@ -90,6 +90,10 @@ describe('HTTP edge behaviour (no database)', () => {
       ['POST', '/v1/tax-categories'],
       ['POST', '/v1/tax-categories/3f2504e0-4f89-41d3-9a0c-0305e82c3301/rates'],
       ['GET', '/v1/products'],
+      ['GET', '/v1/products/export'],
+      ['POST', '/v1/products/import'],
+      ['PUT', '/v1/products/3f2504e0-4f89-41d3-9a0c-0305e82c3301/image'],
+      ['DELETE', '/v1/products/3f2504e0-4f89-41d3-9a0c-0305e82c3301/image'],
       ['GET', '/v1/products/3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
       ['POST', '/v1/products'],
       ['PATCH', '/v1/products/3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
@@ -196,6 +200,33 @@ describe('HTTP edge behaviour (no database)', () => {
       const allowed = String(res.headers['access-control-allow-headers']).toLowerCase();
       expect(allowed).toContain('x-business-id');
       expect(allowed).toContain('authorization');
+    });
+
+    it('lets the page read the suggested file name of a download', async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/health',
+        headers: { origin: 'http://localhost:5173' },
+      });
+      expect(String(res.headers['access-control-expose-headers']).toLowerCase()).toContain(
+        'content-disposition',
+      );
+    });
+
+    it('allows a CSV upload from the page (text/csv is not a simple content type)', async () => {
+      const res = await app.inject({
+        method: 'OPTIONS',
+        url: '/v1/products/import',
+        headers: {
+          origin: 'http://localhost:5173',
+          'access-control-request-method': 'POST',
+          'access-control-request-headers': 'authorization,content-type,x-business-id',
+        },
+      });
+      expect(res.statusCode).toBeLessThan(300);
+      expect(String(res.headers['access-control-allow-headers']).toLowerCase()).toContain(
+        'content-type',
+      );
     });
 
     it('does not allow other origins', async () => {

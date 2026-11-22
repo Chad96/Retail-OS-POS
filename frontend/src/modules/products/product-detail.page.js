@@ -20,6 +20,7 @@ import { icon } from '../../components/icon/icon.js';
 import { toast } from '../../components/toast/toast.js';
 import { unitLabel } from './catalogue-options.js';
 import { openEditProductDialog } from './product-dialog.js';
+import { createProductImagePanel } from './product-image-panel.js';
 import { openVariantDialog } from './variant-dialog.js';
 import './products.css';
 
@@ -271,18 +272,23 @@ export default {
             ),
             h(
               'div',
-              { class: 'surface__body' },
+              { class: 'surface__body detail-with-image' },
+              createProductImagePanel({ product, canManage, onChanged: () => void load() }),
               h(
-                'dl',
-                { class: 'detail-summary' },
-                summaryItem('Category', product.category?.name ?? 'No category'),
-                summaryItem('VAT category', vatText),
-                summaryItem('Sold by', unitLabel(product.unit)),
-                summaryItem('Stock', product.trackStock ? 'Tracked' : 'Not tracked'),
+                'div',
+                { class: 'detail-with-image__text' },
+                h(
+                  'dl',
+                  { class: 'detail-summary' },
+                  summaryItem('Category', product.category?.name ?? 'No category'),
+                  summaryItem('VAT category', vatText),
+                  summaryItem('Sold by', unitLabel(product.unit)),
+                  summaryItem('Stock', product.trackStock ? 'Tracked' : 'Not tracked'),
+                ),
+                product.description
+                  ? h('p', { class: 'detail-description' }, product.description)
+                  : null,
               ),
-              product.description
-                ? h('p', { class: 'detail-description' }, product.description)
-                : null,
             ),
           ),
           h(

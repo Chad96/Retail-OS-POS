@@ -33,6 +33,10 @@ All endpoints except `/health` require `Authorization: Bearer <Supabase access t
 | `POST /v1/products` | business, `products.manage` | Create a product with its default variant, price and barcodes |
 | `PATCH /v1/products/:productId` | business, `products.manage` | Edit details, archive or restore |
 | `POST /v1/products/:productId/variants` | business, `products.manage` | Add a variant |
+| `GET /v1/products/export` | business, `products.view` | Download variants as CSV (`status`, `categoryId`); cost column only with `products.view_costs`; spreadsheet formulas neutralised |
+| `POST /v1/products/import` | business, `products.manage` | Import a CSV sent as the request body (`Content-Type: text/csv`, up to 2,000 rows and 2 MB); `dryRun=true` previews and rolls back; `updateExisting=false` only adds; all or nothing; a bad file returns every problem with its line in `error.details.rows` |
+| `PUT /v1/products/:productId/image` | business, `products.manage` | Set the main picture; the body is the file (`image/jpeg`, `image/png` or `image/webp`, up to 5 MB). Checked, upright, shrunk to 800 px, stored as WebP without metadata |
+| `DELETE /v1/products/:productId/image` | business, `products.manage` | Remove the picture |
 | `GET /v1/variants/lookup?code=` | business, `products.view` | Find a sellable variant by exact barcode or SKU (used by the till from Phase 4) |
 | `PATCH /v1/variants/:variantId` | business, `products.manage` | Edit name, SKU, price, activity; changing cost needs `products.view_costs` |
 | `POST /v1/variants/:variantId/barcodes`, `DELETE /v1/barcodes/:barcodeId` | business, `products.manage` | Add or remove a barcode (unique per business) |

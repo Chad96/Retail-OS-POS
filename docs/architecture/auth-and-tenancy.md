@@ -30,6 +30,10 @@ Design rationale is in [ADR 0004](../decisions/0004-auth-and-tenancy-model.md). 
 | `products.manage` | yes | yes | |
 | `inventory.view` | yes | yes | yes |
 | `inventory.adjust` | yes | yes | |
+| `sales.create` | yes | yes | yes |
+| `sales.view` | yes | yes | yes |
+| `sales.discount` | yes | yes | |
+| `sales.refund` | yes | yes | |
 
 Extra rules enforced in the database (`update_membership`, `create_invitation`): only owners can grant ownership or change an owner's role/status; nobody can change their own role or status; a business always keeps one active owner. Staff are **disabled, never deleted**, so history stays attributable.
 

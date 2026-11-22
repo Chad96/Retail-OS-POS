@@ -1,14 +1,18 @@
+/* The till. Wide screens: products on the left, the sale on the right.
+   Phones and portrait tablets: products first, with a bar at the bottom that
+   opens the sale as a sheet. */
+
 .pos {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(22rem, 26rem);
   height: 100%;
 }
 
-/* Catalogue side */
+/* ---- Catalogue side ------------------------------------------------------- */
 .pos__catalogue {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-width: 0;
   min-height: 0;
   padding: var(--space-5);
@@ -20,19 +24,137 @@
   border-radius: var(--radius-lg);
 }
 
+.pos__chips {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  padding-bottom: var(--space-1);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.pos-chip {
+  flex: none;
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full, 999px);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.pos-chip:hover {
+  border-color: var(--color-text-subtle);
+}
+
+.pos-chip.is-active {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-contrast, #fff);
+}
+
 .pos__grid {
   display: grid;
   flex: 1;
-  place-items: center;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  grid-auto-rows: min-content;
+  gap: var(--space-3);
   min-height: 0;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-lg);
+  padding: var(--space-1);
   overflow-y: auto;
 }
 
-/* Cart side */
+.pos__grid--empty {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.pos-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  min-height: 9rem;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.pos-tile:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+.pos-tile:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.pos-tile:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.pos-tile:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pos-tile .thumb {
+  align-self: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin-bottom: var(--space-1);
+}
+
+.pos-tile__name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.pos-tile__price {
+  font-weight: var(--weight-semibold);
+}
+
+.pos-tile__more {
+  font-size: var(--text-xs);
+}
+
+.pos-tile--skeleton {
+  min-height: 9rem;
+  pointer-events: none;
+}
+
+/* ---- Cart side ------------------------------------------------------------ */
+.pos__cart-wrap {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.pos__close-cart {
+  display: none;
+}
+
 .pos__cart {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-height: 0;
   border-left: 1px solid var(--color-border);
@@ -52,12 +174,111 @@
   font-size: var(--text-md);
 }
 
+.pos__branch {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.pos__count {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
 .pos__cart-items {
   display: grid;
   flex: 1;
   place-items: center;
   min-height: 0;
   overflow-y: auto;
+}
+
+.cart-lines {
+  align-self: start;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cart-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'info money'
+    'controls actions';
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.cart-line__info {
+  display: flex;
+  flex-direction: column;
+  grid-area: info;
+  min-width: 0;
+}
+
+.cart-line__name {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.cart-line__meta {
+  font-size: var(--text-xs);
+}
+
+.cart-line__warning {
+  margin-top: var(--space-1);
+  color: var(--color-warning);
+  font-size: var(--text-xs);
+}
+
+.cart-line__controls {
+  display: flex;
+  grid-area: controls;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.cart-line__qty {
+  width: 4.25rem;
+  height: 2.25rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  text-align: center;
+}
+
+.cart-line__qty:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.cart-line__money {
+  display: flex;
+  flex-direction: column;
+  grid-area: money;
+  align-items: flex-end;
+}
+
+.cart-line__total {
+  font-weight: var(--weight-semibold);
+}
+
+.cart-line__was {
+  font-size: var(--text-xs);
+  text-decoration: line-through;
+}
+
+.cart-line__actions {
+  display: flex;
+  grid-area: actions;
+  justify-content: flex-end;
+  gap: var(--space-1);
 }
 
 .pos__summary {
@@ -69,16 +290,28 @@
   background: var(--color-surface-muted);
 }
 
+.pos__tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
 .pos__totals {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  margin: 0;
 }
 
 .pos__total-row {
   display: flex;
   justify-content: space-between;
   color: var(--color-text-muted);
+}
+
+.pos__total-row dd {
+  margin: 0;
 }
 
 .pos__total-row--grand {
@@ -92,29 +325,203 @@
 }
 
 .pos__note {
+  margin: 0;
   color: var(--color-text-subtle);
   font-size: var(--text-xs);
   text-align: center;
 }
 
-/* Portrait tablets & phones: stack, keeping totals + pay visible */
+/* ---- Taking payment ------------------------------------------------------- */
+.pay-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-muted);
+}
+
+.pay-total strong {
+  font-size: var(--text-2xl);
+}
+
+.pay-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.pay-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.pay-summary__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.pay-summary__row dd {
+  margin: 0;
+}
+
+.pay-summary__row--due {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.pay-summary__row--change {
+  color: var(--color-success);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.pay-summary__problem {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+
+.sale-complete__change {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-success-soft);
+  color: var(--color-success-soft-text);
+}
+
+.sale-complete__change strong {
+  font-size: var(--text-3xl);
+}
+
+.sale-complete__paid {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--color-success-soft);
+  color: var(--color-success-soft-text);
+  text-align: center;
+}
+
+.discount-preview {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---- Choosing a variant --------------------------------------------------- */
+.variant-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.variant-picker__option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'name price'
+    'sku price';
+  gap: 0 var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.variant-picker__option:hover {
+  border-color: var(--color-accent);
+}
+
+.variant-picker__option:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.variant-picker__name {
+  grid-area: name;
+  font-weight: var(--weight-medium);
+}
+
+.variant-picker__sku {
+  grid-area: sku;
+  font-size: var(--text-xs);
+}
+
+.variant-picker__price {
+  grid-area: price;
+  align-self: center;
+  font-weight: var(--weight-semibold);
+}
+
+/* ---- Phones and portrait tablets ------------------------------------------ */
+.pos__bar {
+  display: none;
+}
+
 @media (max-width: 900px) {
   .pos {
+    position: relative;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
   }
 
-  .pos__cart {
+  .pos__catalogue {
+    padding: var(--space-4);
+  }
+
+  .pos__grid {
+    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  }
+
+  .pos__bar {
+    display: block;
+    padding: var(--space-3) var(--space-4);
     border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  /* The sale slides over the products; "Keep selling" goes back. */
+  .pos__cart-wrap {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: none;
+    background: var(--color-surface);
+  }
+
+  .pos--cart-open .pos__cart-wrap {
+    display: flex;
+  }
+
+  .pos__close-cart {
+    display: inline-flex;
+    align-self: flex-start;
+    margin: var(--space-2) var(--space-3) 0;
+  }
+
+  .pos__cart {
     border-left: 0;
   }
 
-  .pos__cart-items {
-    display: none;
-  }
-
-  .pos__catalogue {
-    padding: var(--space-4);
+  .cart-line {
+    padding-inline: var(--space-4);
   }
 
   .pos__summary {

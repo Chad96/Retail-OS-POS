@@ -37,6 +37,9 @@ All endpoints except `/health` require `Authorization: Bearer <Supabase access t
 | `POST /v1/products/import` | business, `products.manage` | Import a CSV sent as the request body (`Content-Type: text/csv`, up to 2,000 rows and 2 MB); `dryRun=true` previews and rolls back; `updateExisting=false` only adds; all or nothing; a bad file returns every problem with its line in `error.details.rows` |
 | `PUT /v1/products/:productId/image` | business, `products.manage` | Set the main picture; the body is the file (`image/jpeg`, `image/png` or `image/webp`, up to 5 MB). Checked, upright, shrunk to 800 px, stored as WebP without metadata |
 | `DELETE /v1/products/:productId/image` | business, `products.manage` | Remove the picture |
+| `POST /v1/sales` | business, `sales.create` | Ring up a sale. The body says only what is sold and how it is paid (strict: prices, VAT, totals and ids are rejected); the database prices it, takes payment and stock and assigns the invoice number. 201 for a new sale, 200 with `replayed: true` when the same `idempotencyKey` was already used. Discounts need `sales.discount` |
+| `GET /v1/sales?branchId=` | business, `sales.view` | Sales at a branch, newest first (`query` finds an invoice number, paginate) |
+| `GET /v1/sales/:saleId` | business, `sales.view` | One sale with its lines, payments and a VAT summary grouped by rate. There is no way to change or delete a sale |
 | `GET /v1/variants/lookup?code=` | business, `products.view` | Find a sellable variant by exact barcode or SKU (used by the till from Phase 4) |
 | `PATCH /v1/variants/:variantId` | business, `products.manage` | Edit name, SKU, price, activity; changing cost needs `products.view_costs` |
 | `POST /v1/variants/:variantId/barcodes`, `DELETE /v1/barcodes/:barcodeId` | business, `products.manage` | Add or remove a barcode (unique per business) |

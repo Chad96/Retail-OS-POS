@@ -151,16 +151,24 @@ test.describe('phone layout', () => {
 });
 
 test.describe('point of sale', () => {
-  test('uses the cashier layout with totals and a (disabled) pay action', async ({ page }) => {
+  test('uses the cashier layout with an empty sale and a disabled charge button', async ({
+    page,
+    isMobile,
+  }) => {
     const owner = await provisionOwner('till');
     await signInViaUi(page, owner);
 
     await page.goto('/pos');
     await expect(page).toHaveTitle('Point of Sale · RetailOS POS');
     await expect(page.getByRole('navigation', { name: 'Primary', exact: true })).toHaveCount(0);
+    await expect(page.getByLabel('Scan or search products')).toBeFocused();
+    // On a phone the sale is a sheet opened from the bar at the bottom.
+    if (isMobile) await page.getByRole('button', { name: /View sale/ }).click();
     await expect(page.getByRole('complementary', { name: 'Current sale' })).toBeVisible();
+    await expect(page.getByText('Cart is empty')).toBeVisible();
     await expect(page.getByText('Total', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /Charge R/ })).toBeDisabled();
+    if (isMobile) await page.getByRole('button', { name: 'Keep selling' }).click();
     // Cashiers can switch branch and sign out without leaving the till.
     await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible();
 

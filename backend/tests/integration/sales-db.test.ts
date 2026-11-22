@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -371,6 +373,81 @@ describe('sales database', () => {
     });
   });
 
+  describe('agreeing with the till (shared pricing vectors)', () => {
+    // The browser shows a preview total before a sale. These are the baskets both
+    // sides are held to (see frontend/src/core/pricing/cart.test.js).
+    const fixture = JSON.parse(
+      readFileSync(
+        join(import.meta.dirname, '../../../tests/fixtures/pricing-vectors.json'),
+        'utf8',
+      ),
+    ) as {
+      cases: Array<{
+        name: string;
+        lines: Array<{
+          priceCents: number;
+          quantity: number;
+          tax?: 'standard' | 'zero_rated' | 'exempt';
+          discount?: { type: string; value: number };
+        }>;
+        discount?: { type: string; value: number };
+        expected: {
+          lines: Array<{ gross: number; discount: number; total: number; vat: number }>;
+          subtotal: number;
+          discount: number;
+          total: number;
+          vat: number;
+        };
+      }>;
+    };
+
+    it.each(fixture.cases.map((c) => [c.name, c] as const))('%s', async (_name, c) => {
+      const items: Line[] = [];
+      for (const line of c.lines) {
+        const variantId = await newVariant({
+          price: line.priceCents,
+          tax: line.tax,
+          trackStock: false,
+        });
+        items.push({
+          variantId,
+          quantity: line.quantity,
+          ...(line.discount ? { discount: line.discount } : {}),
+        });
+      }
+      const { data, error } = await sell(items, [cash(9_999_999_999)], {
+        discount: c.discount ?? null,
+      }).then(async (first) =>
+        // A one or two cent basket rounds to nothing due; it is paid with no cash.
+        first.error?.message.includes('Nothing is due after rounding')
+          ? sell(items, [cash(0)], { discount: c.discount ?? null })
+          : first,
+      );
+      expect(error, JSON.stringify(error)).toBeNull();
+      const lines = await itemsOf(data.saleId);
+      expect(
+        lines.map((l) => ({
+          gross: Number(l.gross_cents),
+          discount: Number(l.discount_cents),
+          total: Number(l.total_cents),
+          vat: Number(l.vat_cents),
+        })),
+      ).toEqual(c.expected.lines);
+      const sale = await saleOf(data.saleId);
+      expect({
+        subtotal: Number(sale.subtotal_cents),
+        discount: Number(sale.discount_cents),
+        total: Number(sale.total_cents),
+        vat: Number(sale.vat_cents),
+      }).toEqual({
+        subtotal: c.expected.subtotal,
+        discount: c.expected.discount,
+        total: c.expected.total,
+        vat: c.expected.vat,
+      });
+    });
+  });
+
   describe('cash rounding to 5 cents', () => {
     const totalOf = async (cents: number, payments: (due: number) => Payment[]) => {
       const v = await newVariant({ price: cents });
@@ -393,6 +470,22 @@ describe('sales database', () => {
         amountDueCents: due,
       });
       expect(data.changeCents).toBe(10000 - due);
+    });
+
+    it('can round a one or two cent sale down to nothing due', async () => {
+      const v = await newVariant({ price: 2 });
+      const free = await sell([{ variantId: v, quantity: 1 }], [cash(0)]);
+      expect(free.error).toBeNull();
+      expect(free.data).toMatchObject({
+        totalCents: 2,
+        roundingCents: -2,
+        amountDueCents: 0,
+        changeCents: 0,
+      });
+
+      const refused = await sell([{ variantId: v, quantity: 1 }], [cash(500)]);
+      expect(refused.error?.code).toBe('RO004');
+      expect(refused.error?.message).toContain('Nothing is due after rounding');
     });
 
     it('never rounds a card payment, or a split that includes a card', async () => {

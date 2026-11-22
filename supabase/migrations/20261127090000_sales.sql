@@ -714,7 +714,10 @@ begin
     raise exception 'The payment is short by % cents', v_cash_due - v_cash_tendered using errcode = 'RO004';
   end if;
   if v_cash_due = 0 and v_cash_tendered > 0 then
-    raise exception 'No cash is needed: the cards cover the whole amount' using errcode = 'RO004';
+    raise exception '%', case when v_card_count = 0
+        then 'Nothing is due after rounding, so no cash is needed'
+        else 'No cash is needed: the cards cover the whole amount' end
+      using errcode = 'RO004';
   end if;
   if v_due > 0 and v_cash_count = 0 and v_card_total <> v_due then
     raise exception 'The payment does not cover the amount due' using errcode = 'RO004';

@@ -439,6 +439,33 @@ test.describe('stock and safety', () => {
     expect(stock.items.find((i) => i.variantId === variantId).quantity).toBe(-2);
   });
 
+  test('keeps every scan while earlier lookups are still in flight', async ({ page, isMobile }) => {
+    const owner = await provisionOwner('fastscan');
+    await makeProduct(owner, 'Tin A', { price: 1000, stock: 9, barcode: '6001000000101' });
+    await makeProduct(owner, 'Tin B', { price: 2000, stock: 9, barcode: '6001000000102' });
+    await signInViaUi(page, owner);
+    await page.goto('/pos');
+
+    // Each lookup takes 300 ms. A scanner types a code in a few milliseconds per
+    // character, so the next code is being typed while the last lookup is still
+    // running; when that lookup finished it used to wipe the code half-typed.
+    await page.route('**/v1/variants/lookup**', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await route.continue();
+    });
+    const box = search(page);
+    for (const code of ['6001000000101', '6001000000102', '6001000000101', '6001000000101']) {
+      await box.pressSequentially(code, { delay: 30 });
+      await box.press('Enter');
+    }
+
+    await openCart(page, isMobile);
+    const cart = page.getByRole('complementary', { name: 'Current sale' });
+    await expect(cart.getByLabel('Quantity of Tin A')).toHaveValue('3');
+    await expect(cart.getByLabel('Quantity of Tin B')).toHaveValue('1');
+    await expect(cart.getByRole('button', { name: /Charge R/ })).toContainText('50,00'); // 3 x 10 + 20
+  });
+
   test('a dropped connection can be retried without charging twice', async ({ page, isMobile }) => {
     const owner = await provisionOwner('retry');
     const { variantId } = await makeProduct(owner, 'Rooibos tea', {

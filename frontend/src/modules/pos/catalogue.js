@@ -186,11 +186,23 @@ export function createCatalogue({ rates, onAdd }) {
     chips.replaceChildren(chip('', 'All'), ...categories.map((c) => chip(c.id, c.name)));
   }
 
-  /** Enter: an exact barcode or SKU adds that item; anything else searches by name. */
+  /**
+   * Enter: an exact barcode or SKU adds that item; anything else searches by name.
+   *
+   * The code is taken and the box cleared straight away, BEFORE the lookup. A
+   * scanner types the next code long before this lookup returns; clearing the
+   * box afterwards would wipe that next code and the scan would be lost. Every
+   * Enter therefore handles exactly the code it was pressed for.
+   */
   async function submit() {
     clearTimeout(timer);
     const code = search.getValue().trim();
     if (code === '') return;
+    search.setValue('');
+    const hadSearch = query !== '';
+    query = '';
+    if (hadSearch) void load(); // back to the full grid, since the box is empty
+
     try {
       const found = await lookupVariant(code);
       if (found) {
@@ -209,18 +221,21 @@ export function createCatalogue({ rates, onAdd }) {
             rateBps: found.variant.vat.rateBps ?? 0,
             tracksStock: found.product.trackStock,
           });
-          search.setValue('');
-          query = '';
-          void load();
         }
-        search.focus();
         return;
       }
     } catch (error) {
       toast.error('Could not look that up', { message: describeApiError(error) });
+      return;
     }
-    query = code;
-    void load();
+
+    // Nothing has this barcode or SKU: show matching names instead, unless the
+    // person has already started typing something else.
+    if (search.getValue().trim() === '') {
+      search.setValue(code);
+      query = code;
+      void load();
+    }
   }
 
   search.input.addEventListener('keydown', (event) => {

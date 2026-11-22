@@ -6,7 +6,7 @@ import {
   NotFoundError,
   ValidationError,
 } from '../errors/app-error.js';
-import { mapDbError, throwIfError } from './db-errors.js';
+import { mapDbError, pastTheEnd, throwIfError } from './db-errors.js';
 
 describe('mapDbError()', () => {
   it.each([
@@ -73,5 +73,34 @@ describe('throwIfError()', () => {
   it('does nothing without an error and throws the mapped error otherwise', () => {
     expect(() => throwIfError(null)).not.toThrow();
     expect(() => throwIfError({ code: 'RO001', message: 'nope' })).toThrow(ForbiddenError);
+  });
+});
+
+describe('pastTheEnd()', () => {
+  it('recognises a page requested beyond the last row and returns the real total', () => {
+    expect(
+      pastTheEnd({
+        code: 'PGRST103',
+        message: 'Requested range not satisfiable',
+        details: 'An offset of 99998 was requested, but there are only 254 rows.',
+      }),
+    ).toBe(254);
+    expect(
+      pastTheEnd({
+        code: 'PGRST103',
+        message: 'Requested range not satisfiable',
+        details: 'An offset of 5 was requested, but there are only 1 rows.',
+      }),
+    ).toBe(1);
+  });
+
+  it('treats an unreadable total as empty rather than guessing', () => {
+    expect(pastTheEnd({ code: 'PGRST103', message: 'Requested range not satisfiable' })).toBe(0);
+  });
+
+  it('ignores every other error and no error', () => {
+    expect(pastTheEnd(null)).toBeNull();
+    expect(pastTheEnd({ code: 'RO003', message: 'conflict' })).toBeNull();
+    expect(pastTheEnd({ code: '42501', message: 'permission denied' })).toBeNull();
   });
 });

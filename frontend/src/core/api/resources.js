@@ -54,6 +54,13 @@ import { apiDownload, apiRequest } from './client.js';
  * }} StockItem
  * @typedef {{ items: StockItem[], total: number, page: number, pageSize: number }} StockList
  * @typedef {{ created: number, updated: number, skipped: number, categoriesCreated: number, dryRun: boolean }} ProductImportResult
+ * @typedef {{ variant: Variant, product: { id: string, name: string, isActive: boolean, unit: string, trackStock: boolean, taxCategory: { id: string, name: string, treatment: string, currentRateBps: number | null } } }} VariantLookup
+ * @typedef {{
+ *   saleId: string, invoiceNumber: string, totalCents: number, vatCents: number, roundingCents: number,
+ *   amountDueCents: number, changeCents: number,
+ *   negativeStock: Array<{ variantId: string, description: string, quantityAfter: number }>,
+ *   replayed: boolean,
+ * }} SaleResult
  * @typedef {{
  *   itemCount: number, lowCount: number, outCount: number, valueCents: number | null,
  *   uncostedCount: number,
@@ -552,3 +559,42 @@ export const removeProductImage = (productId) =>
     method: 'DELETE',
     business: true,
   });
+
+// ---- Checkout (Phase 4) ------------------------------------------------------
+
+/**
+ * Finds a sellable item by an exact barcode, or by SKU. Resolves to null when
+ * nothing matches (rather than failing), so a scan of an unknown code is a
+ * normal, recoverable event at the till.
+ *
+ * @param {string} code
+ * @returns {Promise<VariantLookup | null>}
+ */
+export const lookupVariant = async (code) => {
+  try {
+    return await apiRequest(`/v1/variants/lookup?code=${encodeURIComponent(code)}`, {
+      business: true,
+    });
+  } catch (error) {
+    if (error instanceof Error && 'status' in error && error.status === 404) return null;
+    throw error;
+  }
+};
+
+/**
+ * Rings up a sale. The server prices it: only WHAT is sold and HOW it is paid
+ * are sent. Sending the same `idempotencyKey` again returns the first sale
+ * instead of charging twice, so a retry after a dropped connection is safe.
+ *
+ * @param {{
+ *   branchId: string,
+ *   idempotencyKey: string,
+ *   items: Array<{ variantId: string, quantity: number, discount?: { type: 'percent' | 'amount', value: number } }>,
+ *   discount?: { type: 'percent' | 'amount', value: number, reason?: string },
+ *   payments: Array<{ method: 'cash', tenderedCents: number } | { method: 'card', amountCents: number, reference: string }>,
+ *   note?: string,
+ * }} body
+ * @returns {Promise<SaleResult>}
+ */
+export const createSale = (body) =>
+  apiRequest('/v1/sales', { method: 'POST', business: true, json: body });

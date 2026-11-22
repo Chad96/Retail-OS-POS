@@ -78,6 +78,9 @@ erDiagram
 | `stock_levels` | Current quantity and reorder level per branch and variant (kept in step with the ledger) | with `inventory.view` for branches the user can access |
 | `stock_movements` | Append-only ledger of every change, with reason, note, actor and unit cost at the time; transfers and stocktakes are linked by `source_type` / `source_id` | same as `stock_levels` |
 | `stock_transfers`, `stock_transfer_items` | Two-step transfers between branches, with quantity sent and received | with `inventory.view` for either branch |
+| `invoice_series` | The numbered series per business (backend only, no browser access) | nobody |
+| `sales`, `sale_items`, `sale_payments` | Completed sales: immutable, with a snapshot of what was sold, its VAT and how it was paid | with `sales.view` for branches the user can access |
+| `sale_item_costs` | What each sold line cost, kept apart behind the cost permission | with `products.view_costs` |
 | `stocktakes`, `stocktake_lines` | Counts of a branch, with what was expected when each item was counted | with `inventory.view` for the branch |
 
 `authenticated` and `anon` have **no insert, update or delete privileges anywhere**. All writes use the backend's service role.
@@ -105,6 +108,7 @@ Callable only by `service_role` (revoked from `public`, `anon`, `authenticated`)
 | `record_stock_movement`, `reverse_stock_movement`, `set_reorder_level` | The only ways stock changes (`inventory.adjust`, branch access checked); lock the level row, write the ledger line and the audit entry together |
 | `create_stock_transfer`, `receive_stock_transfer`, `cancel_stock_transfer` | Transfers: send (all or nothing), confirm what arrived (once), cancel (stock returns); each locks the transfer and writes ledger lines and audit together |
 | `start_stocktake`, `record_stocktake_count`, `complete_stocktake`, `cancel_stocktake` | Stocktakes: one counting per branch, expected remembered per item, completion applies only the difference |
+| `create_sale` | Prices a sale itself (VAT, discounts, cash rounding), validates and records payment, takes the stock, assigns the gap-free invoice number and writes the audit entry, all atomically and idempotently |
 | `search_stocktake_lines`, `stocktake_progress` | Read-only stocktake lines and progress, run as the caller so RLS applies |
 | `import_products` | Applies a whole validated CSV in one transaction using `create_product` / `update_product` / `update_variant`; a preview raises `RO005` carrying the result, so everything it did is rolled back |
 | `set_product_image` | The only way `image_path` changes: re-checks permission, accepts only `<business>/<product>/<name>.webp`, audits, returns the replaced path |

@@ -1,0 +1,681 @@
+{
+  "note": "Generated from the database (create_sale). The browser price preview and the database must both match these.",
+  "standardRateBps": 1500,
+  "cases": [
+    {
+      "name": "one item",
+      "lines": [
+        {
+          "priceCents": 4999,
+          "quantity": 1
+        }
+      ],
+      "expected": {
+        "lines": [
+          {
+            "gross": 4999,
+            "discount": 0,
+            "total": 4999,
+            "vat": 652
+          }
+        ],
+        "subtotal": 4999,
+        "discount": 0,
+        "total": 4999,
+        "vat": 652
+      }
+    },
+    {
+      "name": "two of an item",
+      "lines": [
+        {
+          "priceCents": 4999,
+          "quantity": 2
+        }
+      ],
+      "expected": {
+        "lines": [
+          {
+            "gross": 9998,
+            "discount": 0,
+            "total": 9998,
+            "vat": 1304
+          }
+        ],
+        "subtotal": 9998,
+        "discount": 0,
+        "total": 9998,
+        "vat": 1304
+      }
+    },
+    {
+      "name": "one cent item",
+      "lines": [
+        {
+          "priceCents": 1,
+          "quantity": 1
+        }
+      ],
+      "expected": {
+        "lines": [
+          {
+            "gross": 1,
+            "discount": 0,
+            "total": 1,
+            "vat": 0
+          }
+        ],
+        "subtotal": 1,
+        "discount": 0,
+        "total": 1,
+        "vat": 0
+      }
+    },
+    {
+      "name": "cheap items add rounding differences",
+      "lines": [
+        {
+          "priceCents": 199,
+          "quantity": 3
+        },
+        {
+          "priceCents": 333,
+          "quantity": 3
+        },
+        {
+          "priceCents": 101,
+          "quantity": 7
+        }
+      ],
+      "expected": {
+        "lines": [
+          {
+            "gross": 597,
+            "discount": 0,
+            "total": 597,
+            "vat": 78
+          },
+          {
+            "gross": 999,
+            "discount": 0,
+            "total": 999,
+            "vat": 130
+          },
+          {
+            "gross": 707,
+            "discount": 0,
+            "total": 707,
+            "vat": 92
+          }
+        ],
+        "subtotal": 2303,
+        "discount": 0,
+        "total": 2303,
+        "vat": 300
+      }
+    },
+    {
+      "name": "weighed item rounds half up",
+      "lines": [
+        {
+          "priceCents": 38999,
+          "quantity": 0.35
+        }
+      ],
+      "expected": {
+        "lines": [
+          {
+            "gross": 13650,
+            "discount": 0,
+            "total": 13650,
+            "vat": 1780
+          }
+        ],
+        "subtotal": 13650,
+        "discount": 0,
+        "total": 13650,
+        "vat": 1780
+      }
+    },
+    {
+      "name": "weighed item with three decimals",
+      "lines": [
+        {
+          "priceCents": 1299,
+          "quantity": 1.125
+        },
+        {
+          "priceCents": 8999,
+          "quantity": 0.005
+        }
+      ],
+      "expected": {
+        "lines": [
+          {
+            "gross": 1461,
+            "discount": 0,
+            "total": 1461,
+            "vat": 191
+          },
+          {
+            "gross": 45,
+            "discount": 0,
+            "total": 45,
+            "vat": 6
+          }
+        ],
+        "subtotal": 1506,
+        "discount": 0,
+        "total": 1506,
+        "vat": 197
+      }
+    },
+    {
+      "name": "zero rated and exempt carry no VAT",
+      "lines": [
+        {
+          "priceCents": 1799,
+          "quantity": 1,
+          "tax": "zero_rated"
+        },
+        {
+          "priceCents": 500,
+          "quantity": 2,
+          "tax": "exempt"
+        },
+        {
+          "priceCents": 1150,
+          "quantity": 1
+        }
+      ],
+      "expected": {
+        "lines": [
+          {
+            "gross": 1799,
+            "discount": 0,
+            "total": 1799,
+            "vat": 0
+          },
+          {
+            "gross": 1000,
+            "discount": 0,
+            "total": 1000,
+            "vat": 0
+          },
+          {
+            "gross": 1150,
+            "discount": 0,
+            "total": 1150,
+            "vat": 150
+          }
+        ],
+        "subtotal": 3949,
+        "discount": 0,
+        "total": 3949,
+        "vat": 150
+      }
+    },
+    {
+      "name": "percentage line discount",
+      "lines": [
+        {
+          "priceCents": 10000,
+          "quantity": 1,
+          "discount": {
+            "type": "percent",
+            "value": 10
+          }
+        }
+      ],
+      "expected": {
+        "lines": [
+          {
+            "gross": 10000,
+            "discount": 1000,
+            "total": 9000,
+            "vat": 1174
+          }
+        ],
+        "subtotal": 10000,
+        "discount": 1000,
+        "total": 9000,
+        "vat": 1174
+      }
+    },
+    {
+      "name": "percentage with decimals",
+      "lines": [
+        {
+          "priceCents": 4999,
+          "quantity": 3,
+          "discount": {
+            "type": "percent",
+            "value": 12.5
+          }
+        }
+      ],
+      "expected": {
+        "lines": [
+          {
+            "gross": 14997,
+            "discount": 1875,
+            "total": 13122,
+            "vat": 1712
+          }
+        ],
+        "subtotal": 14997,
+        "discount": 1875,
+        "total": 13122,
+        "vat": 1712
+      }
+    },
+    {
+      "name": "amount line discount",
+      "lines": [
+        {
+          "priceCents": 2500,
+          "quantity": 2,
+          "discount": {
+            "type": "amount",
+            "value": 750
+          }
+        }
+      ],
+      "expected": {
+        "lines": [
+          {
+            "gross": 5000,
+            "discount": 750,
+            "total": 4250,
+            "vat": 554
+          }
+        ],
+        "subtotal": 5000,
+        "discount": 750,
+        "total": 4250,
+        "vat": 554
+      }
+    },
+    {
+      "name": "whole sale amount shared with a remainder",
+      "lines": [
+        {
+          "priceCents": 100,
+          "quantity": 1
+        },
+        {
+          "priceCents": 100,
+          "quantity": 1
+        },
+        {
+          "priceCents": 100,
+          "quantity": 1
+        }
+      ],
+      "discount": {
+        "type": "amount",
+        "value": 100
+      },
+      "expected": {
+        "lines": [
+          {
+            "gross": 100,
+            "discount": 34,
+            "total": 66,
+            "vat": 9
+          },
+          {
+            "gross": 100,
+            "discount": 33,
+            "total": 67,
+            "vat": 9
+          },
+          {
+            "gross": 100,
+            "discount": 33,
+            "total": 67,
+            "vat": 9
+          }
+        ],
+        "subtotal": 300,
+        "discount": 100,
+        "total": 200,
+        "vat": 27
+      }
+    },
+    {
+      "name": "whole sale amount shared in proportion",
+      "lines": [
+        {
+          "priceCents": 1000,
+          "quantity": 1
+        },
+        {
+          "priceCents": 9000,
+          "quantity": 1
+        },
+        {
+          "priceCents": 333,
+          "quantity": 1
+        }
+      ],
+      "discount": {
+        "type": "amount",
+        "value": 777
+      },
+      "expected": {
+        "lines": [
+          {
+            "gross": 1000,
+            "discount": 75,
+            "total": 925,
+            "vat": 121
+          },
+          {
+            "gross": 9000,
+            "discount": 677,
+            "total": 8323,
+            "vat": 1086
+          },
+          {
+            "gross": 333,
+            "discount": 25,
+            "total": 308,
+            "vat": 40
+          }
+        ],
+        "subtotal": 10333,
+        "discount": 777,
+        "total": 9556,
+        "vat": 1247
+      }
+    },
+    {
+      "name": "whole sale percentage",
+      "lines": [
+        {
+          "priceCents": 1999,
+          "quantity": 1
+        },
+        {
+          "priceCents": 4999,
+          "quantity": 2,
+          "tax": "zero_rated"
+        },
+        {
+          "priceCents": 599,
+          "quantity": 3
+        }
+      ],
+      "discount": {
+        "type": "percent",
+        "value": 7.5
+      },
+      "expected": {
+        "lines": [
+          {
+            "gross": 1999,
+            "discount": 150,
+            "total": 1849,
+            "vat": 241
+          },
+          {
+            "gross": 9998,
+            "discount": 750,
+            "total": 9248,
+            "vat": 0
+          },
+          {
+            "gross": 1797,
+            "discount": 135,
+            "total": 1662,
+            "vat": 217
+          }
+        ],
+        "subtotal": 13794,
+        "discount": 1035,
+        "total": 12759,
+        "vat": 458
+      }
+    },
+    {
+      "name": "line and whole sale discounts together",
+      "lines": [
+        {
+          "priceCents": 2000,
+          "quantity": 1,
+          "discount": {
+            "type": "amount",
+            "value": 500
+          }
+        },
+        {
+          "priceCents": 2000,
+          "quantity": 1
+        },
+        {
+          "priceCents": 777,
+          "quantity": 4,
+          "discount": {
+            "type": "percent",
+            "value": 15
+          }
+        }
+      ],
+      "discount": {
+        "type": "amount",
+        "value": 500
+      },
+      "expected": {
+        "lines": [
+          {
+            "gross": 2000,
+            "discount": 622,
+            "total": 1378,
+            "vat": 180
+          },
+          {
+            "gross": 2000,
+            "discount": 163,
+            "total": 1837,
+            "vat": 240
+          },
+          {
+            "gross": 3108,
+            "discount": 681,
+            "total": 2427,
+            "vat": 317
+          }
+        ],
+        "subtotal": 7108,
+        "discount": 1466,
+        "total": 5642,
+        "vat": 737
+      }
+    },
+    {
+      "name": "many equal lines share a small discount",
+      "lines": [
+        {
+          "priceCents": 250,
+          "quantity": 1
+        },
+        {
+          "priceCents": 250,
+          "quantity": 1
+        },
+        {
+          "priceCents": 250,
+          "quantity": 1
+        },
+        {
+          "priceCents": 250,
+          "quantity": 1
+        },
+        {
+          "priceCents": 250,
+          "quantity": 1
+        },
+        {
+          "priceCents": 250,
+          "quantity": 1
+        },
+        {
+          "priceCents": 250,
+          "quantity": 1
+        }
+      ],
+      "discount": {
+        "type": "amount",
+        "value": 5
+      },
+      "expected": {
+        "lines": [
+          {
+            "gross": 250,
+            "discount": 1,
+            "total": 249,
+            "vat": 32
+          },
+          {
+            "gross": 250,
+            "discount": 1,
+            "total": 249,
+            "vat": 32
+          },
+          {
+            "gross": 250,
+            "discount": 1,
+            "total": 249,
+            "vat": 32
+          },
+          {
+            "gross": 250,
+            "discount": 1,
+            "total": 249,
+            "vat": 32
+          },
+          {
+            "gross": 250,
+            "discount": 1,
+            "total": 249,
+            "vat": 32
+          },
+          {
+            "gross": 250,
+            "discount": 0,
+            "total": 250,
+            "vat": 33
+          },
+          {
+            "gross": 250,
+            "discount": 0,
+            "total": 250,
+            "vat": 33
+          }
+        ],
+        "subtotal": 1750,
+        "discount": 5,
+        "total": 1745,
+        "vat": 226
+      }
+    },
+    {
+      "name": "a free item",
+      "lines": [
+        {
+          "priceCents": 1500,
+          "quantity": 1,
+          "discount": {
+            "type": "percent",
+            "value": 100
+          }
+        }
+      ],
+      "expected": {
+        "lines": [
+          {
+            "gross": 1500,
+            "discount": 1500,
+            "total": 0,
+            "vat": 0
+          }
+        ],
+        "subtotal": 1500,
+        "discount": 1500,
+        "total": 0,
+        "vat": 0
+      }
+    },
+    {
+      "name": "a free basket",
+      "lines": [
+        {
+          "priceCents": 1500,
+          "quantity": 2
+        },
+        {
+          "priceCents": 99,
+          "quantity": 1
+        }
+      ],
+      "discount": {
+        "type": "percent",
+        "value": 100
+      },
+      "expected": {
+        "lines": [
+          {
+            "gross": 3000,
+            "discount": 3000,
+            "total": 0,
+            "vat": 0
+          },
+          {
+            "gross": 99,
+            "discount": 99,
+            "total": 0,
+            "vat": 0
+          }
+        ],
+        "subtotal": 3099,
+        "discount": 3099,
+        "total": 0,
+        "vat": 0
+      }
+    },
+    {
+      "name": "large amounts",
+      "lines": [
+        {
+          "priceCents": 9000000000,
+          "quantity": 1
+        },
+        {
+          "priceCents": 123456789,
+          "quantity": 7
+        }
+      ],
+      "expected": {
+        "lines": [
+          {
+            "gross": 9000000000,
+            "discount": 0,
+            "total": 9000000000,
+            "vat": 1173913043
+          },
+          {
+            "gross": 864197523,
+            "discount": 0,
+            "total": 864197523,
+            "vat": 112721416
+          }
+        ],
+        "subtotal": 9864197523,
+        "discount": 0,
+        "total": 9864197523,
+        "vat": 1286634459
+      }
+    }
+  ]
+}

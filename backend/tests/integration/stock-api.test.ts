@@ -319,6 +319,22 @@ describe('stock API', () => {
       expect(res.json.items[1].productName).toBeTruthy();
     });
 
+    it('returns an empty page, with the real total, when asked past the end', async () => {
+      const { variantId } = await makeVariant();
+      await adjust(variantId, 5, 'stock_in');
+      const first = await asOwner(
+        'GET',
+        `/v1/stock/movements?branchId=${mainA}&variantId=${variantId}`,
+      );
+      const past = await asOwner(
+        'GET',
+        `/v1/stock/movements?branchId=${mainA}&variantId=${variantId}&page=99999`,
+      );
+      expect(past.status).toBe(200);
+      expect(past.json.items).toEqual([]);
+      expect(past.json.total).toBe(first.json.total);
+    });
+
     it('reverses a movement once and keeps the original visible', async () => {
       const { variantId } = await makeVariant();
       const added = await adjust(variantId, 6, 'stock_in');

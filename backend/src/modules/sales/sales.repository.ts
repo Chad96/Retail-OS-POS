@@ -1,0 +1,203 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { pastTheEnd, throwIfError } from '../../core/db/db-errors.js';
+import type { CreateSaleBody, ListSalesQuery, SaleResultDto } from './sales.schema.js';
+
+export interface SaleRow {
+  id: string;
+  invoice_number: string;
+  branch_id: string;
+  cashier_user_id: string;
+  status: 'completed';
+  created_at: string;
+  item_count: number;
+  subtotal_cents: number | string;
+  discount_cents: number | string;
+  total_cents: number | string;
+  vat_cents: number | string;
+  rounding_cents: number;
+  amount_due_cents: number | string;
+  change_cents: number | string;
+  discount_reason: string | null;
+  note: string | null;
+}
+
+export interface SaleItemRow {
+  line_no: number;
+  variant_id: string;
+  description: string;
+  sku: string;
+  unit: string;
+  quantity: number | string;
+  unit_price_cents: number | string;
+  gross_cents: number | string;
+  discount_cents: number | string;
+  total_cents: number | string;
+  vat_cents: number | string;
+  vat_rate_bps: number;
+  tax_treatment: 'standard' | 'zero_rated' | 'exempt';
+  tax_category_name: string;
+}
+
+export interface SalePaymentRow {
+  method: 'cash' | 'card';
+  amount_cents: number | string;
+  tendered_cents: number | string | null;
+  change_cents: number | string | null;
+  reference: string | null;
+  created_at: string;
+}
+
+const SALE_COLUMNS =
+  'id, invoice_number, branch_id, cashier_user_id, status, created_at, item_count, subtotal_cents, discount_cents, total_cents, vat_cents, rounding_cents, amount_due_cents, change_cents, discount_reason, note';
+
+/** Sales at a branch, newest first (Row Level Security applies). */
+export async function loadSales(
+  userDb: SupabaseClient,
+  businessId: string,
+  query: ListSalesQuery,
+): Promise<{ rows: SaleRow[]; total: number }> {
+  let request = userDb
+    .from('sales')
+    .select(SALE_COLUMNS, { count: 'exact' })
+    .eq('business_id', businessId)
+    .eq('branch_id', query.branchId)
+    .order('created_at', { ascending: false })
+    .order('invoice_seq', { ascending: false })
+    .range((query.page - 1) * query.pageSize, query.page * query.pageSize - 1);
+  if (query.query) {
+    // Match part of an invoice number; escape the characters LIKE treats specially.
+    request = request.ilike(
+      'invoice_number',
+      `%${query.query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`,
+    );
+  }
+  const { data, error, count } = await request;
+  const past = pastTheEnd(error);
+  if (past !== null) return { rows: [], total: past };
+  throwIfError(error);
+  return { rows: (data ?? []) as SaleRow[], total: count ?? 0 };
+}
+
+export async function loadSale(
+  userDb: SupabaseClient,
+  businessId: string,
+  saleId: string,
+): Promise<SaleRow | null> {
+  const { data, error } = await userDb
+    .from('sales')
+    .select(SALE_COLUMNS)
+    .eq('business_id', businessId)
+    .eq('id', saleId)
+    .maybeSingle();
+  throwIfError(error);
+  return (data as SaleRow | null) ?? null;
+}
+
+export async function loadSaleItems(
+  userDb: SupabaseClient,
+  businessId: string,
+  saleId: string,
+): Promise<SaleItemRow[]> {
+  const { data, error } = await userDb
+    .from('sale_items')
+    .select(
+      'line_no, variant_id, description, sku, unit, quantity, unit_price_cents, gross_cents, discount_cents, total_cents, vat_cents, vat_rate_bps, tax_treatment, tax_category_name',
+    )
+    .eq('business_id', businessId)
+    .eq('sale_id', saleId)
+    .order('line_no');
+  throwIfError(error);
+  return (data ?? []) as SaleItemRow[];
+}
+
+export async function loadSalePayments(
+  userDb: SupabaseClient,
+  businessId: string,
+  saleId: string,
+): Promise<SalePaymentRow[]> {
+  const { data, error } = await userDb
+    .from('sale_payments')
+    .select('method, amount_cents, tendered_cents, change_cents, reference, created_at')
+    .eq('business_id', businessId)
+    .eq('sale_id', saleId)
+    .order('created_at')
+    .order('method');
+  throwIfError(error);
+  return (data ?? []) as SalePaymentRow[];
+}
+
+export async function loadBranchNames(
+  service: SupabaseClient,
+  businessId: string,
+  ids: string[],
+): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await service
+    .from('branches')
+    .select('id, name')
+    .eq('business_id', businessId)
+    .in('id', ids);
+  throwIfError(error);
+  return new Map(((data ?? []) as Array<{ id: string; name: string }>).map((b) => [b.id, b.name]));
+}
+
+/** Names come through the caller's client, so they only see who RLS allows. */
+export async function loadPersonNames(
+  userDb: SupabaseClient,
+  userIds: string[],
+): Promise<Map<string, string>> {
+  if (userIds.length === 0) return new Map();
+  const { data, error } = await userDb.from('profiles').select('id, full_name').in('id', userIds);
+  throwIfError(error);
+  return new Map(
+    ((data ?? []) as Array<{ id: string; full_name: string }>).map((p) => [p.id, p.full_name]),
+  );
+}
+
+/** What create_sale returns (money as numbers or numeric strings, depending on the driver). */
+interface RawSaleResult {
+  saleId: string;
+  invoiceNumber: string;
+  totalCents: number | string;
+  vatCents: number | string;
+  roundingCents: number | string;
+  amountDueCents: number | string;
+  changeCents: number | string;
+  negativeStock?: Array<{ variantId: string; description: string; quantityAfter: number | string }>;
+  replayed?: boolean;
+}
+
+export async function rpcCreateSale(
+  service: SupabaseClient,
+  actorUserId: string,
+  businessId: string,
+  body: CreateSaleBody,
+): Promise<SaleResultDto> {
+  const { data, error } = await service.rpc('create_sale', {
+    p_actor: actorUserId,
+    p_business_id: businessId,
+    p_branch_id: body.branchId,
+    p_key: body.idempotencyKey,
+    p_items: body.items,
+    p_discount: body.discount ?? null,
+    p_payments: body.payments,
+    p_note: body.note ?? null,
+  });
+  throwIfError(error);
+  const r = data as RawSaleResult;
+  return {
+    saleId: r.saleId,
+    invoiceNumber: r.invoiceNumber,
+    totalCents: Number(r.totalCents),
+    vatCents: Number(r.vatCents),
+    roundingCents: Number(r.roundingCents),
+    amountDueCents: Number(r.amountDueCents),
+    changeCents: Number(r.changeCents),
+    negativeStock: (r.negativeStock ?? []).map((n) => ({
+      variantId: n.variantId,
+      description: n.description,
+      quantityAfter: Number(n.quantityAfter),
+    })),
+    replayed: Boolean(r.replayed),
+  };
+}

@@ -4,7 +4,7 @@
  * phase is approved and merged. Remove this panel once real dashboard
  * metrics land (Phase 8).
  */
-export const CURRENT_PHASE = 3;
+export const CURRENT_PHASE = 4;
 
 export const ROADMAP = [
   { phase: 0, title: 'Foundation', detail: 'Monorepo, backend, PWA shell, CI' },

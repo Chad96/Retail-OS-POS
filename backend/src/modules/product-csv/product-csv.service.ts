@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { BusinessContext } from '../../core/auth/auth.types.js';
 import { toCsv } from '../../core/csv/csv.js';
-import { throwIfError } from '../../core/db/db-errors.js';
+import { pastTheEnd, throwIfError } from '../../core/db/db-errors.js';
 import { ForbiddenError, ValidationError } from '../../core/errors/app-error.js';
 import { centsToDecimal } from '../../core/money/parse.js';
 import {
@@ -90,6 +90,7 @@ export async function exportProducts(
     if (options.status === 'archived') query = query.eq('is_active', false);
     if (options.categoryId) query = query.eq('category_id', options.categoryId);
     const { data, error } = await query;
+    if (pastTheEnd(error) !== null) break; // an exact multiple of the page size
     throwIfError(error);
     const products = (data ?? []) as ProductPageRow[];
     if (products.length === 0) break;

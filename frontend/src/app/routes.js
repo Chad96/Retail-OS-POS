@@ -107,6 +107,7 @@ const productionRoutes = [
     name: 'pos',
     title: 'Point of Sale',
     layout: 'pos',
+    permission: 'sales.create',
     nav: { section: 'Overview', icon: 'scan-barcode' },
     load: () => import('../modules/pos/pos.page.js'),
   },

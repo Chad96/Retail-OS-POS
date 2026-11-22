@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { throwIfError } from '../../core/db/db-errors.js';
+import { pastTheEnd, throwIfError } from '../../core/db/db-errors.js';
 import type { AdjustmentBody, StockListQuery } from './stock.schema.js';
 
 export interface StockRow {
@@ -105,6 +105,8 @@ export async function loadMovements(
     .range((page - 1) * pageSize, page * pageSize - 1);
   if (variantId) query = query.eq('variant_id', variantId);
   const { data, error, count } = await query;
+  const past = pastTheEnd(error);
+  if (past !== null) return { rows: [], total: past };
   throwIfError(error);
   return { rows: (data ?? []) as unknown as MovementRow[], total: count ?? 0 };
 }

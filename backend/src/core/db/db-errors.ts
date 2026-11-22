@@ -68,6 +68,20 @@ export function friendlyUniqueMessage(databaseMessage: string | undefined): stri
   return 'That value is already in use';
 }
 
+/**
+ * PostgREST answers a request for a page beyond the last row with an error
+ * (416, PGRST103) instead of an empty page. A list should simply be empty
+ * there, so this recognises that case and returns the real total, or null when
+ * the error is anything else.
+ */
+export function pastTheEnd(
+  error: (DbErrorLike & { details?: string | null }) | null,
+): number | null {
+  if (!error || error.code !== 'PGRST103') return null;
+  const match = /only (\d+) rows?/.exec(`${error.details ?? ''} ${error.message ?? ''}`);
+  return match ? Number(match[1]) : 0;
+}
+
 /** Throws the mapped application error when a Supabase call failed. */
 export function throwIfError(error: DbErrorLike | null): void {
   if (error) {

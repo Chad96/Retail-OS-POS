@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { throwIfError } from '../../core/db/db-errors.js';
+import { pastTheEnd, throwIfError } from '../../core/db/db-errors.js';
 import type {
   ListStocktakesQuery,
   RecordCountBody,
@@ -50,6 +50,8 @@ export async function loadStocktakes(
     .range((query.page - 1) * query.pageSize, query.page * query.pageSize - 1);
   if (query.status !== 'all') request = request.eq('status', query.status);
   const { data, error, count } = await request;
+  const past = pastTheEnd(error);
+  if (past !== null) return { rows: [], total: past };
   throwIfError(error);
   return { rows: (data ?? []) as StocktakeRow[], total: count ?? 0 };
 }

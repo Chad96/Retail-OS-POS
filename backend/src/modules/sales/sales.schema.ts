@@ -1,0 +1,173 @@
+import { z } from 'zod';
+
+/**
+ * What the till sends: WHAT is being sold and HOW it is paid. Prices, VAT and
+ * totals are deliberately not accepted: the database works them all out, so
+ * nothing the browser says can change what a sale costs. Unknown fields are
+ * rejected, so a tampered request fails loudly instead of being half obeyed.
+ */
+
+const quantity = z
+  .number()
+  .finite()
+  .gt(0)
+  .max(999_999)
+  .refine((n) => Math.abs(n * 1000 - Math.round(n * 1000)) < 1e-6, 'Use at most 3 decimals');
+
+const wholeCents = (max: number) => z.number().int().min(0).max(max);
+
+const discount = z.discriminatedUnion('type', [
+  z
+    .object({
+      type: z.literal('percent'),
+      value: z
+        .number()
+        .gt(0)
+        .max(100)
+        .refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, 'Use at most 2 decimals'),
+    })
+    .strict(),
+  z
+    .object({ type: z.literal('amount'), value: z.number().int().min(1).max(9_999_999_999) })
+    .strict(),
+]);
+
+const payment = z.discriminatedUnion('method', [
+  z.object({ method: z.literal('cash'), tenderedCents: wholeCents(9_999_999_999) }).strict(),
+  z
+    .object({
+      method: z.literal('card'),
+      amountCents: z.number().int().min(1).max(9_999_999_999),
+      /** The approval or slip number shown by the card terminal. */
+      reference: z.string().trim().min(1).max(100),
+    })
+    .strict(),
+]);
+
+export const createSaleBody = z
+  .object({
+    branchId: z.uuid(),
+    /**
+     * Chosen by the till for each sale and sent again unchanged if a request is
+     * retried, so the same sale is never charged twice.
+     */
+    idempotencyKey: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{8,100}$/, 'Use 8-100 letters, numbers, - or _'),
+    items: z
+      .array(
+        z
+          .object({
+            variantId: z.uuid(),
+            quantity,
+            discount: discount.optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(100)
+      .refine(
+        (items) => new Set(items.map((i) => i.variantId)).size === items.length,
+        'The same item is on the sale twice. Change its quantity instead.',
+      ),
+    discount: discount.and(z.object({ reason: z.string().trim().max(200).optional() })).optional(),
+    payments: z.array(payment).max(6),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
+export const listSalesQuery = z
+  .object({
+    branchId: z.uuid(),
+    /** Part of an invoice number, for finding a receipt. */
+    query: z.string().trim().max(40).optional(),
+    page: z.coerce.number().int().min(1).max(100_000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  })
+  .strict();
+
+export const saleParams = z.object({ saleId: z.uuid() }).strict();
+
+export type CreateSaleBody = z.infer<typeof createSaleBody>;
+export type ListSalesQuery = z.infer<typeof listSalesQuery>;
+
+export interface SaleResultDto {
+  saleId: string;
+  invoiceNumber: string;
+  totalCents: number;
+  vatCents: number;
+  roundingCents: number;
+  amountDueCents: number;
+  changeCents: number;
+  /** Items that were sold beyond the counted stock; the count should be corrected. */
+  negativeStock: Array<{ variantId: string; description: string; quantityAfter: number }>;
+  /** True when this exact sale had already been recorded and nothing more was done. */
+  replayed: boolean;
+}
+
+export interface SaleSummaryDto {
+  id: string;
+  invoiceNumber: string;
+  branch: { id: string; name: string };
+  cashierName: string | null;
+  createdAt: string;
+  itemCount: number;
+  totalCents: number;
+  amountDueCents: number;
+  vatCents: number;
+}
+
+export interface SaleListDto {
+  items: SaleSummaryDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface SaleItemDto {
+  lineNo: number;
+  variantId: string;
+  description: string;
+  sku: string;
+  unit: string;
+  quantity: number;
+  unitPriceCents: number;
+  grossCents: number;
+  discountCents: number;
+  totalCents: number;
+  vatCents: number;
+  vatRateBps: number;
+  taxTreatment: 'standard' | 'zero_rated' | 'exempt';
+  taxCategoryName: string;
+}
+
+export interface SalePaymentDto {
+  method: 'cash' | 'card';
+  amountCents: number;
+  tenderedCents: number | null;
+  changeCents: number | null;
+  reference: string | null;
+}
+
+/** VAT grouped by rate, as a tax invoice shows it. Amounts are in cents. */
+export interface VatSummaryLineDto {
+  rateBps: number;
+  treatment: 'standard' | 'zero_rated' | 'exempt';
+  /** The part of the total that is not VAT. */
+  exclusiveCents: number;
+  vatCents: number;
+  inclusiveCents: number;
+}
+
+export interface SaleDetailDto extends SaleSummaryDto {
+  status: 'completed';
+  subtotalCents: number;
+  discountCents: number;
+  roundingCents: number;
+  changeCents: number;
+  discountReason: string | null;
+  note: string | null;
+  items: SaleItemDto[];
+  payments: SalePaymentDto[];
+  vatSummary: VatSummaryLineDto[];
+}

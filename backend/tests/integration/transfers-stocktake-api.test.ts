@@ -277,6 +277,16 @@ describe('transfers and stocktakes API', () => {
       expect(first.json.total).toBeGreaterThan(1);
     });
 
+    it('returns an empty page, with the real total, when asked past the end', async () => {
+      const v = await makeVariant({ stock: 5 });
+      await sendTransfer([{ variantId: v, quantity: 1 }]);
+      const first = await asOwner('GET', `/v1/transfers?branchId=${mainA}&pageSize=1`);
+      const past = await asOwner('GET', `/v1/transfers?branchId=${mainA}&pageSize=1&page=99999`);
+      expect(past.status).toBe(200);
+      expect(past.json.items).toEqual([]);
+      expect(past.json.total).toBe(first.json.total);
+    });
+
     it('rejects invalid requests', async () => {
       const v = await makeVariant({ stock: 5 });
       const untracked = await makeVariant({ trackStock: false });
@@ -530,6 +540,16 @@ describe('transfers and stocktakes API', () => {
       expect(past.json.total).toBe(3);
       const filtered = await asOwner('GET', `/v1/stocktakes?branchId=${branch}&status=completed`);
       expect(filtered.json.items).toEqual([]);
+    });
+
+    it('lists no stocktakes past the end of the list', async () => {
+      const branch = await freshBranch();
+      await makeVariant({ stock: 1, branch });
+      await startTake(branch);
+      const past = await asOwner('GET', `/v1/stocktakes?branchId=${branch}&pageSize=1&page=99999`);
+      expect(past.status).toBe(200);
+      expect(past.json.items).toEqual([]);
+      expect(past.json.total).toBe(1);
     });
 
     it('rejects invalid requests', async () => {

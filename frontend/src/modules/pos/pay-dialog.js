@@ -10,6 +10,7 @@ import { createInput } from '../../components/form/input.js';
 import { createMoneyField } from '../../components/form/money-field.js';
 import { createAlert } from '../../components/feedback/alert.js';
 import { createModal } from '../../components/overlay/modal.js';
+import { openSaleReceiptDialog } from '../sales/sale-receipt-dialog.js';
 import './pos.css';
 
 /** A fresh reference for one sale; sent again unchanged if the request is retried. */
@@ -307,6 +308,15 @@ export function openPayDialog({ cart, branch, onSold }) {
  * @returns {Promise<string>}
  */
 export function openSaleCompleteDialog({ result, onNewSale }) {
+  const receipt = createButton({
+    label: 'Receipt',
+    icon: 'receipt',
+    size: 'lg',
+    onClick: async () => {
+      await openSaleReceiptDialog({ saleId: result.saleId, invoiceNumber: result.invoiceNumber });
+      newSale.focus();
+    },
+  });
   const newSale = createButton({
     label: 'New sale',
     variant: 'primary',
@@ -352,7 +362,7 @@ export function openSaleCompleteDialog({ result, onNewSale }) {
           })
         : null,
     ),
-    footer: newSale,
+    footer: [receipt, newSale],
     dismissible: false,
     initialFocus: newSale,
     onClose: onNewSale,

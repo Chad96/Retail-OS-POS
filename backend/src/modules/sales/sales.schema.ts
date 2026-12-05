@@ -44,6 +44,29 @@ const payment = z.discriminatedUnion('method', [
     .strict(),
 ]);
 
+/** The lines of a sale (or of a parked basket): what, and how many. Never a price. */
+export const saleItems = z
+  .array(
+    z
+      .object({
+        variantId: z.uuid(),
+        quantity,
+        discount: discount.optional(),
+      })
+      .strict(),
+  )
+  .min(1)
+  .max(100)
+  .refine(
+    (items) => new Set(items.map((i) => i.variantId)).size === items.length,
+    'The same item is on the sale twice. Change its quantity instead.',
+  );
+
+/** A discount on the whole sale, with the reason it was given. */
+export const saleDiscount = discount.and(
+  z.object({ reason: z.string().trim().max(200).optional() }),
+);
+
 export const createSaleBody = z
   .object({
     branchId: z.uuid(),
@@ -54,33 +77,29 @@ export const createSaleBody = z
     idempotencyKey: z
       .string()
       .regex(/^[A-Za-z0-9_-]{8,100}$/, 'Use 8-100 letters, numbers, - or _'),
-    items: z
-      .array(
-        z
-          .object({
-            variantId: z.uuid(),
-            quantity,
-            discount: discount.optional(),
-          })
-          .strict(),
-      )
-      .min(1)
-      .max(100)
-      .refine(
-        (items) => new Set(items.map((i) => i.variantId)).size === items.length,
-        'The same item is on the sale twice. Change its quantity instead.',
-      ),
-    discount: discount.and(z.object({ reason: z.string().trim().max(200).optional() })).optional(),
+    items: saleItems,
+    discount: saleDiscount.optional(),
     payments: z.array(payment).max(6),
     note: z.string().trim().max(500).optional(),
   })
   .strict();
+
+/** A calendar day, `YYYY-MM-DD`, in the business's own time zone. */
+const calendarDay = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-31')
+  .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'Not a real date');
 
 export const listSalesQuery = z
   .object({
     branchId: z.uuid(),
     /** Part of an invoice number, for finding a receipt. */
     query: z.string().trim().max(40).optional(),
+    /** First and last day to include (inclusive), in the business's time zone. */
+    from: calendarDay.optional(),
+    to: calendarDay.optional(),
+    /** Only sales rung up by this person. */
+    cashierId: z.uuid().optional(),
     page: z.coerce.number().int().min(1).max(100_000).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(25),
   })
@@ -159,7 +178,18 @@ export interface VatSummaryLineDto {
   inclusiveCents: number;
 }
 
+/** Who sold it, for the header of a receipt. */
+export interface ReceiptHeaderDto {
+  businessName: string;
+  vatNumber: string | null;
+  branchAddress: string | null;
+  branchPhone: string | null;
+  /** IANA name, so the receipt shows the time where the sale happened. */
+  timezone: string;
+}
+
 export interface SaleDetailDto extends SaleSummaryDto {
+  receipt: ReceiptHeaderDto;
   status: 'completed';
   subtotalCents: number;
   discountCents: number;

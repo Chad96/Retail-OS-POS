@@ -1,6 +1,6 @@
-# Checkout (Phase 4a)
+# Checkout (Phase 4a and 4b)
 
-What exists after slice 4a: the till screen, server-priced sales, discounts, cash and card payments, invoice numbers and the stock effect. Receipts, the sales list and parked sales are slice 4b; refunds and exchanges are slice 4c. Registers and shifts arrive in Phase 5, so a sale is recorded against a branch and a cashier but not yet against a cash drawer.
+What exists after slice 4b: the till screen, server-priced sales, discounts, cash and card payments, invoice numbers and the stock effect (4a); receipts, the sales history and parked sales (4b). Refunds and exchanges are slice 4c. Registers and shifts arrive in Phase 5, so a sale is recorded against a branch and a cashier but not yet against a cash drawer.
 
 ## The rule that matters most
 
@@ -63,4 +63,36 @@ A completed sale is **immutable**: no update and no delete, for anyone, enforced
 - Tap a product to add it (a product with several variants asks which one); change quantities with the buttons or by typing; remove a line; clear the sale (after confirming).
 - Keyboard: **F2** scan box, **F9** take payment.
 - On a phone or portrait tablet the products fill the screen and a bar at the bottom opens the sale as a sheet.
-- Leaving the till with items in the sale asks before the page unloads. (Parking a sale to resume later is slice 4b.)
+- Leaving the till with items in the sale asks before the page unloads. To set a sale aside instead, park it (see below).
+
+## Receipts (4b)
+
+A receipt is rendered from the **stored sale**, never from what the till remembers, so a reprint always shows what was recorded. `GET /v1/sales/:id` returns the lines, payments, VAT summary by rate and a `receipt` header block (business name, VAT number, the branch's address and phone, and the business time zone). The browser only arranges those numbers ([receipt-format.js](../../frontend/src/modules/sales/receipt-format.js)); it never prices, discounts or taxes anything.
+
+- **Where it appears:** the "Receipt" button on the sale-complete dialog, and any sale in the history.
+- **Printing:** the browser's own print dialog, for 58 mm and 80 mm rolls. The paper size is a per-device preference. Only the receipt prints (the rest of the page is hidden while printing). Direct ESC/POS printing, cutters and cash-drawer kicks belong to the hardware phase and a desktop bridge; browser printing is not promised to work with every printer.
+- **Time:** shown in the business's time zone, not the device's.
+- **Cards:** the receipt shows the approval reference from the card machine; card numbers are never stored or printed.
+
+### Tax invoice wording (needs professional review)
+
+A business **with a VAT number** gets a "Tax invoice"; one **without** gets a plain "Receipt". SARS allows an *abridged* tax invoice up to R5 000; above that a *full* tax invoice must also name the customer (name, address, VAT number). RetailOS does not capture customers until Phase 7, so above the limit the receipt is headed "Sales receipt" and says it is not a full tax invoice, rather than claiming a status it cannot back up. The limit is one constant (`ABRIDGED_INVOICE_LIMIT_CENTS`) in `receipt-format.js`, to be confirmed against current SARS guidance and reviewed by a tax professional before commercial use (master spec, section 11).
+
+## Sales history (4b)
+
+`/sales` lists a branch's completed sales, newest first, following the branch switcher. Filter by invoice number, by **day** (`from` and `to`, inclusive, read as calendar days in the business's time zone: a sale at 00:30 in Johannesburg belongs to the new day) and by cashier ("only my sales"). The filters and page live in the address bar. Reading is `sales.view` (all three roles) and the existing branch-access rules apply; there is still no way to change or delete a sale.
+
+## Parked sales (4b)
+
+A cashier can set a half-built sale aside and pick it up again, on this till or another at the same branch.
+
+- **Not a sale.** Parking charges nothing, uses no invoice number and moves no stock. It is only a saved basket, so (unlike a completed sale) it can be deleted: picking it up or discarding it removes it.
+- **Stores what, never how much.** `parked_sales.cart` holds items, quantities and discounts. The API rejects prices and totals exactly as it does for a real sale. On pick-up the server re-reads each item and returns **today's** price, VAT rate and picture, so a parked sale can never carry a stale price into a real one. An item that was removed or switched off while parked comes back with no product; the till leaves it out and tells the cashier which sale it was.
+- **Picked up once.** Taking it removes it in a single statement, so two tills pressing "Pick up" at the same moment get one success and one "already picked up".
+- **Nothing in progress is overwritten.** The till only picks up a parked sale when its own basket is empty; park or finish the current sale first.
+- **Who and where.** Anyone with `sales.create` at a branch sees and picks up its parked sales (a customer may return to another till), and the list says who parked each. A branch the caller cannot use looks like one that does not exist. Discounts can only be parked by people allowed to discount; a cashier who picks up a manager's discounted basket gets it without the discount.
+- **Limits.** 50 parked sales per branch, 100 lines each.
+- **Audit.** `sale.parked`, `sale.resumed` and `sale.park_discarded`.
+- **Offline.** Parked sales live on the server, so parking and picking up need a connection. Local-only parking for offline tills is Phase 9.
+
+Endpoints (all `sales.create`): `GET /v1/parked-sales?branchId=`, `POST /v1/parked-sales`, `POST /v1/parked-sales/:id/resume`, `DELETE /v1/parked-sales/:id`.

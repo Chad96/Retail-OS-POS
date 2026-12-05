@@ -62,6 +62,52 @@ import { apiDownload, apiRequest } from './client.js';
  *   replayed: boolean,
  * }} SaleResult
  * @typedef {{
+ *   id: string, invoiceNumber: string, branch: { id: string, name: string },
+ *   cashierName: string | null, createdAt: string, itemCount: number,
+ *   totalCents: number, amountDueCents: number, vatCents: number,
+ * }} SaleSummary
+ * @typedef {{ items: SaleSummary[], total: number, page: number, pageSize: number }} SaleList
+ * @typedef {{
+ *   lineNo: number, variantId: string, description: string, sku: string, unit: string,
+ *   quantity: number, unitPriceCents: number, grossCents: number, discountCents: number,
+ *   totalCents: number, vatCents: number, vatRateBps: number,
+ *   taxTreatment: 'standard' | 'zero_rated' | 'exempt', taxCategoryName: string,
+ * }} SaleItem
+ * @typedef {{
+ *   method: 'cash' | 'card', amountCents: number, tenderedCents: number | null,
+ *   changeCents: number | null, reference: string | null,
+ * }} SalePayment
+ * @typedef {{
+ *   rateBps: number, treatment: 'standard' | 'zero_rated' | 'exempt',
+ *   exclusiveCents: number, vatCents: number, inclusiveCents: number,
+ * }} VatSummaryLine
+ * @typedef {SaleSummary & {
+ *   receipt: {
+ *     businessName: string, vatNumber: string | null, branchAddress: string | null,
+ *     branchPhone: string | null, timezone: string,
+ *   },
+ *   status: 'completed', subtotalCents: number, discountCents: number, roundingCents: number,
+ *   changeCents: number, discountReason: string | null, note: string | null,
+ *   items: SaleItem[], payments: SalePayment[], vatSummary: VatSummaryLine[],
+ * }} SaleDetail
+ * @typedef {{
+ *   id: string, branchId: string, label: string | null, summary: string, itemCount: number,
+ *   parkedByName: string | null, createdAt: string,
+ * }} ParkedSale
+ * @typedef {{
+ *   variantId: string, quantity: number,
+ *   discount?: { type: 'percent' | 'amount', value: number },
+ *   product: null | {
+ *     productId: string, name: string, variantName: string, sku: string, unit: string,
+ *     unitPriceCents: number, rateBps: number, tracksStock: boolean, imageUrl: string | null,
+ *   },
+ * }} ResumedLine
+ * @typedef {{
+ *   id: string, label: string | null,
+ *   discount?: { type: 'percent' | 'amount', value: number, reason?: string },
+ *   lines: ResumedLine[],
+ * }} ResumedSale
+ * @typedef {{
  *   itemCount: number, lowCount: number, outCount: number, valueCents: number | null,
  *   uncostedCount: number,
  * }} StockSummary
@@ -598,3 +644,68 @@ export const lookupVariant = async (code) => {
  */
 export const createSale = (body) =>
   apiRequest('/v1/sales', { method: 'POST', business: true, json: body });
+
+// ---- Receipts, sales history and parked sales (Phase 4b) -----------------------
+
+/**
+ * A branch's completed sales, newest first.
+ *
+ * @param {string} branchId
+ * @param {{ query?: string, from?: string, to?: string, cashierId?: string, page?: number, pageSize?: number }} [options]
+ *   `from` and `to` are calendar days (YYYY-MM-DD) in the business's own time zone.
+ * @returns {Promise<SaleList>}
+ */
+export const listSales = (branchId, options = {}) => {
+  const params = new URLSearchParams({ branchId });
+  for (const [name, value] of Object.entries(options)) {
+    if (value !== undefined && value !== '') params.set(name, String(value));
+  }
+  return apiRequest(`/v1/sales?${params}`, { business: true });
+};
+
+/**
+ * One completed sale with its lines, payments and VAT summary: everything a
+ * receipt shows. These are the server's numbers, never recalculated here.
+ *
+ * @param {string} saleId
+ * @returns {Promise<SaleDetail>}
+ */
+export const getSale = (saleId) => apiRequest(`/v1/sales/${saleId}`, { business: true });
+
+/**
+ * The sales set aside at a branch, oldest first.
+ *
+ * @param {string} branchId
+ * @returns {Promise<{ items: ParkedSale[] }>}
+ */
+export const listParkedSales = (branchId) =>
+  apiRequest(`/v1/parked-sales?branchId=${encodeURIComponent(branchId)}`, { business: true });
+
+/**
+ * Sets a basket aside. Only WHAT is in it is sent, never a price. Nothing is
+ * charged and no stock moves.
+ *
+ * @param {{
+ *   branchId: string,
+ *   label?: string,
+ *   items: Array<{ variantId: string, quantity: number, discount?: { type: 'percent' | 'amount', value: number } }>,
+ *   discount?: { type: 'percent' | 'amount', value: number, reason?: string },
+ * }} body
+ * @returns {Promise<ParkedSale>}
+ */
+export const parkSale = (body) =>
+  apiRequest('/v1/parked-sales', { method: 'POST', business: true, json: body });
+
+/**
+ * Takes a parked sale back to the till, priced as of now. It leaves the list in
+ * the same step, so two tills cannot both pick it up.
+ *
+ * @param {string} parkedId
+ * @returns {Promise<ResumedSale>}
+ */
+export const resumeParkedSale = (parkedId) =>
+  apiRequest(`/v1/parked-sales/${parkedId}/resume`, { method: 'POST', business: true });
+
+/** @param {string} parkedId */
+export const discardParkedSale = (parkedId) =>
+  apiRequest(`/v1/parked-sales/${parkedId}`, { method: 'DELETE', business: true });

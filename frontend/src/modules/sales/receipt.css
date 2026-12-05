@@ -1,0 +1,178 @@
+/* The receipt: a thermal-roll style slip, shown on screen and printed.
+   58mm and 80mm rolls differ only in width; the type stays small and plain so it
+   prints well on a black-and-white thermal printer. */
+
+.receipt {
+  --receipt-w: 80mm;
+  width: var(--receipt-w);
+  max-width: 100%;
+  padding: 4mm 3mm 5mm;
+  background: #fff;
+  color: #000;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.receipt--58mm {
+  --receipt-w: 58mm;
+  font-size: 11px;
+}
+
+.receipt p,
+.receipt h2 {
+  margin: 0;
+}
+
+.receipt__head {
+  text-align: center;
+}
+
+.receipt__business {
+  font-size: 1.15em;
+  font-weight: var(--weight-bold);
+  text-transform: uppercase;
+}
+
+.receipt__title {
+  margin-block: 2mm !important;
+  padding-block: 1mm;
+  border-block: 1px dashed #000;
+  text-align: center;
+  font-weight: var(--weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.receipt__note {
+  margin-bottom: 2mm !important;
+  text-align: center;
+  font-style: italic;
+}
+
+.receipt__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 2mm;
+}
+
+.receipt__row > :first-child {
+  min-width: 0;
+}
+
+.receipt__row--strong {
+  font-weight: var(--weight-bold);
+}
+
+.receipt__meta,
+.receipt__totals,
+.receipt__payments {
+  margin-block: 2mm;
+}
+
+.receipt__lines {
+  margin: 2mm 0;
+  padding: 2mm 0;
+  border-block: 1px dashed #000;
+  list-style: none;
+}
+
+.receipt__line + .receipt__line {
+  margin-top: 1.5mm;
+}
+
+.receipt__sub {
+  padding-left: 3mm;
+  font-size: 0.92em;
+}
+
+.receipt__totals {
+  padding-bottom: 2mm;
+  border-bottom: 1px dashed #000;
+}
+
+.receipt__vat {
+  width: 100%;
+  margin-block: 2mm;
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+
+.receipt__vat caption {
+  padding-bottom: 1mm;
+  text-align: left;
+  font-weight: var(--weight-bold);
+}
+
+.receipt__vat th,
+.receipt__vat td {
+  padding: 0;
+  text-align: right;
+  font-weight: var(--weight-regular);
+}
+
+.receipt__vat th:first-child,
+.receipt__vat td:first-child {
+  text-align: left;
+}
+
+.receipt__thanks {
+  margin-top: 3mm !important;
+  text-align: center;
+}
+
+/* ---- On screen: the slip sits on a muted sheet, like paper on a desk ------- */
+.receipt-viewer {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.receipt-viewer__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.receipt-viewer__paper {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-4);
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-muted);
+}
+
+.receipt-viewer__paper .receipt {
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ---- Printing: only the receipt ---------------------------------------------- */
+.receipt-print-root {
+  display: none;
+}
+
+@media print {
+  .is-printing-receipt body > *:not(.receipt-print-root) {
+    display: none !important;
+  }
+
+  .is-printing-receipt .receipt-print-root {
+    display: block;
+  }
+
+  .is-printing-receipt body {
+    margin: 0;
+    background: #fff;
+  }
+
+  .receipt-print-root .receipt {
+    margin: 0;
+    box-shadow: none;
+    border: 0;
+  }
+}

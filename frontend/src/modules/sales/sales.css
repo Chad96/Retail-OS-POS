@@ -1,0 +1,53 @@
+/* Sales history. */
+
+.sales-branch {
+  margin: 0 0 var(--space-3);
+}
+
+.sales-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sales-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(9rem, 11rem)) minmax(9rem, 12rem) auto;
+  gap: var(--space-3);
+  align-items: end;
+  margin-bottom: var(--space-4);
+}
+
+.sales-toolbar__search {
+  min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .sales-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sales-toolbar__search {
+    grid-column: 1 / -1;
+  }
+}
+
+.sale-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.sale-link:hover {
+  text-decoration: underline;
+}
+
+.sale-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-xs);
+}

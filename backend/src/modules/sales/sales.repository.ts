@@ -1,6 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { pastTheEnd, throwIfError } from '../../core/db/db-errors.js';
-import type { CreateSaleBody, ListSalesQuery, SaleResultDto } from './sales.schema.js';
+import type {
+  CreateSaleBody,
+  ListSalesQuery,
+  ReceiptHeaderDto,
+  SaleResultDto,
+} from './sales.schema.js';
 
 export interface SaleRow {
   id: string;
@@ -50,11 +55,20 @@ export interface SalePaymentRow {
 const SALE_COLUMNS =
   'id, invoice_number, branch_id, cashier_user_id, status, created_at, item_count, subtotal_cents, discount_cents, total_cents, vat_cents, rounding_cents, amount_due_cents, change_cents, discount_reason, note';
 
+/** The instants a date filter turns into (already resolved in the business's time zone). */
+export interface SalesWindow {
+  /** Include sales at or after this instant. */
+  since?: string;
+  /** Include sales strictly before this instant. */
+  until?: string;
+}
+
 /** Sales at a branch, newest first (Row Level Security applies). */
 export async function loadSales(
   userDb: SupabaseClient,
   businessId: string,
   query: ListSalesQuery,
+  window: SalesWindow = {},
 ): Promise<{ rows: SaleRow[]; total: number }> {
   let request = userDb
     .from('sales')
@@ -64,6 +78,9 @@ export async function loadSales(
     .order('created_at', { ascending: false })
     .order('invoice_seq', { ascending: false })
     .range((query.page - 1) * query.pageSize, query.page * query.pageSize - 1);
+  if (window.since) request = request.gte('created_at', window.since);
+  if (window.until) request = request.lt('created_at', window.until);
+  if (query.cashierId) request = request.eq('cashier_user_id', query.cashierId);
   if (query.query) {
     // Match part of an invoice number; escape the characters LIKE treats specially.
     request = request.ilike(
@@ -139,6 +156,54 @@ export async function loadBranchNames(
     .in('id', ids);
   throwIfError(error);
   return new Map(((data ?? []) as Array<{ id: string; name: string }>).map((b) => [b.id, b.name]));
+}
+
+export async function loadBusinessTimezone(
+  service: SupabaseClient,
+  businessId: string,
+): Promise<string> {
+  const { data, error } = await service
+    .from('businesses')
+    .select('timezone')
+    .eq('id', businessId)
+    .maybeSingle();
+  throwIfError(error);
+  return (data as { timezone: string } | null)?.timezone ?? 'Africa/Johannesburg';
+}
+
+/**
+ * What the top of a receipt says. Read with the service client, but only for
+ * the business and branch the server has already verified for this request.
+ */
+export async function loadReceiptHeader(
+  service: SupabaseClient,
+  businessId: string,
+  branchId: string,
+): Promise<ReceiptHeaderDto> {
+  const [business, branch] = await Promise.all([
+    service
+      .from('businesses')
+      .select('name, vat_number, timezone')
+      .eq('id', businessId)
+      .maybeSingle(),
+    service
+      .from('branches')
+      .select('address, phone')
+      .eq('business_id', businessId)
+      .eq('id', branchId)
+      .maybeSingle(),
+  ]);
+  throwIfError(business.error);
+  throwIfError(branch.error);
+  const b = business.data as { name: string; vat_number: string | null; timezone: string } | null;
+  const r = branch.data as { address: string | null; phone: string | null } | null;
+  return {
+    businessName: b?.name ?? '',
+    vatNumber: b?.vat_number ?? null,
+    branchAddress: r?.address ?? null,
+    branchPhone: r?.phone ?? null,
+    timezone: b?.timezone ?? 'Africa/Johannesburg',
+  };
 }
 
 /** Names come through the caller's client, so they only see who RLS allows. */

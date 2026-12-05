@@ -150,6 +150,32 @@ export function createCartStore() {
       emit();
     },
 
+    /**
+     * Replaces the basket with one taken back from parking. The products carry
+     * TODAY's price and VAT rate (the server re-read them), so a parked sale
+     * never brings a stale price back. A discount that no longer fits the new
+     * prices is dropped by `settle`, with a notice.
+     *
+     * @param {{
+     *   lines: Array<{ product: CartProduct, quantity: number, discount?: Discount | null }>,
+     *   discount?: SaleDiscount | null,
+     * }} basket
+     */
+    restore({ lines, discount }) {
+      items.clear();
+      for (const line of lines) {
+        items.set(line.product.variantId, {
+          ...line.product,
+          quantity: clampQuantity(line.quantity),
+          discount: line.discount ?? null,
+          available: null,
+        });
+      }
+      saleDiscount = discount ?? null;
+      settle();
+      emit();
+    },
+
     /** The message about anything changed automatically, once. */
     takeNotice() {
       const message = notice;

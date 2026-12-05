@@ -81,6 +81,7 @@ erDiagram
 | `invoice_series` | The numbered series per business (backend only, no browser access) | nobody |
 | `sales`, `sale_items`, `sale_payments` | Completed sales: immutable, with a snapshot of what was sold, its VAT and how it was paid | with `sales.view` for branches the user can access |
 | `sale_item_costs` | What each sold line cost, kept apart behind the cost permission | with `products.view_costs` |
+| `parked_sales` | Baskets set aside at the till: items, quantities and discounts only, never prices. Disposable (not a sale); written only by the backend | with `sales.create` for branches the user can access |
 | `stocktakes`, `stocktake_lines` | Counts of a branch, with what was expected when each item was counted | with `inventory.view` for the branch |
 
 `authenticated` and `anon` have **no insert, update or delete privileges anywhere**. All writes use the backend's service role.

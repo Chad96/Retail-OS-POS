@@ -1,16 +1,20 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { BusinessContext } from '../../core/auth/auth.types.js';
-import { NotFoundError } from '../../core/errors/app-error.js';
+import { NotFoundError, ValidationError } from '../../core/errors/app-error.js';
+import { localDayEnd, localDayStart } from '../../core/time/local-day.js';
 import { branchIsVisible } from '../stock/stock.repository.js';
 import {
   loadBranchNames,
+  loadBusinessTimezone,
   loadPersonNames,
+  loadReceiptHeader,
   loadSale,
   loadSaleItems,
   loadSalePayments,
   loadSales,
   rpcCreateSale,
   type SaleRow,
+  type SalesWindow,
 } from './sales.repository.js';
 import type {
   CreateSaleBody,
@@ -68,7 +72,17 @@ export async function listSales(
   if (!(await branchIsVisible(db.userDb, business.businessId, query.branchId))) {
     throw new NotFoundError('Branch not found');
   }
-  const { rows, total } = await loadSales(db.userDb, business.businessId, query);
+  if (query.from && query.to && query.from > query.to) {
+    throw new ValidationError('The start date is after the end date');
+  }
+  const window: SalesWindow = {};
+  if (query.from || query.to) {
+    // "5 December" means 5 December where the shop is, not in UTC.
+    const timezone = await loadBusinessTimezone(db.service, business.businessId);
+    if (query.from) window.since = localDayStart(query.from, timezone);
+    if (query.to) window.until = localDayEnd(query.to, timezone);
+  }
+  const { rows, total } = await loadSales(db.userDb, business.businessId, query, window);
   const [branches, people] = await Promise.all([
     loadBranchNames(db.service, business.businessId, [...new Set(rows.map((r) => r.branch_id))]),
     loadPersonNames(db.userDb, [...new Set(rows.map((r) => r.cashier_user_id))]),
@@ -89,11 +103,12 @@ export async function getSale(
   const row = await loadSale(db.userDb, business.businessId, saleId);
   if (!row) throw new NotFoundError('Sale not found');
 
-  const [items, payments, branches, people] = await Promise.all([
+  const [items, payments, branches, people, receipt] = await Promise.all([
     loadSaleItems(db.userDb, business.businessId, saleId),
     loadSalePayments(db.userDb, business.businessId, saleId),
     loadBranchNames(db.service, business.businessId, [row.branch_id]),
     loadPersonNames(db.userDb, [row.cashier_user_id]),
+    loadReceiptHeader(db.service, business.businessId, row.branch_id),
   ]);
 
   // VAT grouped by rate, as a tax invoice shows it. Pure addition of the amounts
@@ -116,6 +131,7 @@ export async function getSale(
 
   return {
     ...summarise(row, branches, people),
+    receipt,
     status: row.status,
     subtotalCents: num(row.subtotal_cents),
     discountCents: num(row.discount_cents),

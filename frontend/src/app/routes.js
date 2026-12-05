@@ -143,18 +143,9 @@ const productionRoutes = [
     name: 'registers',
     title: 'Registers',
     layout: 'app',
+    permission: 'registers.view',
     nav: { section: 'Sell', icon: 'wallet' },
-    load: comingSoon({
-      title: 'Registers',
-      icon: 'wallet',
-      phase: 5,
-      summary: 'Register shifts, cash movements and end-of-day reconciliation.',
-      capabilities: [
-        'Open and close registers with opening floats',
-        'Cash in / cash out and approved payouts',
-        'Expected vs counted cash with discrepancy reasons',
-      ],
-    }),
+    load: () => import('../modules/registers/registers.page.js'),
   },
   {
     path: '/products',

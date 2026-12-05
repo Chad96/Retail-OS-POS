@@ -33,12 +33,12 @@ export default {
           h(
             'section',
             { class: 'surface dashboard-grid__wide', 'aria-labelledby': 'dash-today' },
-            panelHeader('dash-today', 'Today', createBadge({ label: 'Phase 4', tone: 'neutral' })),
+            panelHeader('dash-today', 'Today', createBadge({ label: 'Phase 8', tone: 'neutral' })),
             createEmptyState({
               icon: 'chart-column',
-              title: 'No sales data yet',
+              title: 'Daily totals arrive with reporting',
               description:
-                'Sales, revenue and VAT totals for the day appear here once checkout is live. Detailed reporting follows in Phase 8.',
+                'Sales, revenue and VAT totals for the day will appear here in Phase 8. Until then, every sale is under Sales, and the cash in each till is under Registers.',
               compact: true,
             }),
           ),
@@ -212,7 +212,7 @@ function createRoadmapPanel() {
             h('span', { class: 'roadmap__detail' }, item.detail),
           ),
           state === 'current'
-            ? createBadge({ label: 'In progress', tone: 'accent' })
+            ? createBadge({ label: item.badge ?? 'In progress', tone: 'accent' })
             : state === 'done'
               ? h('span', { class: 'sr-only' }, 'Complete')
               : null,

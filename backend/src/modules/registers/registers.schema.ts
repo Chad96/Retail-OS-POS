@@ -16,6 +16,8 @@ export const createRegisterBody = z
     name: z.string().trim().min(2).max(60),
     /** A difference beyond this when closing is flagged for a manager to review. */
     varianceLimitCents: cents.optional(),
+    /** Money leaving the drawer above this needs a manager to record it. */
+    payoutLimitCents: cents.optional(),
   })
   .strict();
 
@@ -24,6 +26,7 @@ export const updateRegisterBody = z
     name: z.string().trim().min(2).max(60).optional(),
     isActive: z.boolean().optional(),
     varianceLimitCents: cents.optional(),
+    payoutLimitCents: cents.optional(),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, 'Provide at least one field to update');
@@ -46,12 +49,28 @@ export const closeShiftBody = z
   })
   .strict();
 
+export const recordMovementBody = z
+  .object({
+    /** cash_in: added to the drawer. cash_out: taken out (a safe drop). payout: paid out for an expense. */
+    kind: z.enum(['cash_in', 'cash_out', 'payout']),
+    amountCents: z.number().int().min(1).max(9_999_999_999),
+    /** Always required: every movement of cash says why. */
+    reason: z.string().trim().min(1, 'Give a reason').max(200),
+  })
+  .strict();
+
+export const reviewShiftBody = z
+  .object({ note: z.string().trim().min(1).max(500).optional() })
+  .strict();
+
 export const listRegistersQuery = z.object({ branchId: z.uuid() }).strict();
 export const currentShiftQuery = z.object({ branchId: z.uuid() }).strict();
 export const listShiftsQuery = z
   .object({
     branchId: z.uuid(),
     status: z.enum(['open', 'closed']).optional(),
+    /** Only closed shifts a manager still has to review. */
+    needsReview: z.enum(['true']).optional(),
     page: z.coerce.number().int().min(1).max(100_000).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(25),
   })
@@ -64,6 +83,8 @@ export type CreateRegisterBody = z.infer<typeof createRegisterBody>;
 export type UpdateRegisterBody = z.infer<typeof updateRegisterBody>;
 export type OpenShiftBody = z.infer<typeof openShiftBody>;
 export type CloseShiftBody = z.infer<typeof closeShiftBody>;
+export type RecordMovementBody = z.infer<typeof recordMovementBody>;
+export type ReviewShiftBody = z.infer<typeof reviewShiftBody>;
 export type ListShiftsQuery = z.infer<typeof listShiftsQuery>;
 
 export interface RegisterDto {
@@ -72,6 +93,7 @@ export interface RegisterDto {
   name: string;
   isActive: boolean;
   varianceLimitCents: number;
+  payoutLimitCents: number;
   /** Who has it open right now, if anyone. */
   openShift: { id: string; openedByName: string | null; openedAt: string } | null;
 }
@@ -94,6 +116,9 @@ export interface ShiftDto {
   expectedCents: number | null;
   varianceCents: number | null;
   reviewRequired: boolean;
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
 }
 
 export interface ShiftListDto {
@@ -113,13 +138,48 @@ export interface ShiftTotalsDto {
   refundsPaidOutCents: number | null;
   cashRefundsCents: number | null;
   cardRefundsCents: number | null;
+  /** Cash added to and taken out of the drawer; the person recorded these, so they stay visible. */
+  cashInCents: number;
+  cashOutCents: number;
   expectedCashCents: number | null;
+}
+
+export interface CashMovementDto {
+  id: string;
+  kind: 'cash_in' | 'cash_out' | 'payout';
+  amountCents: number;
+  reason: string;
+  recordedByName: string | null;
+  /** Who authorised it: a manager, or null for a cashier's movement within the limit. */
+  approvedByName: string | null;
+  createdAt: string;
 }
 
 export interface ShiftDetailDto extends ShiftDto {
   varianceReason: string | null;
   closingNote: string | null;
   totals: ShiftTotalsDto;
+  movements: CashMovementDto[];
+  /** Who it belongs to, for the top of a printed report. */
+  header: {
+    businessName: string;
+    vatNumber: string | null;
+    branchAddress: string | null;
+    branchPhone: string | null;
+    timezone: string;
+  };
+}
+
+export interface RecordMovementResultDto {
+  movementId: string;
+  kind: 'cash_in' | 'cash_out' | 'payout';
+  amountCents: number;
+}
+
+export interface ReviewResultDto {
+  shiftId: string;
+  /** True when the reviewer worked the shift themselves (recorded, not forbidden). */
+  ownShift: boolean;
 }
 
 export interface CurrentShiftDto {

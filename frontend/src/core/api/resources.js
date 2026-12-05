@@ -776,6 +776,7 @@ export const getRefund = (refundId) => apiRequest(`/v1/refunds/${refundId}`, { b
 /**
  * @typedef {{
  *   id: string, branchId: string, name: string, isActive: boolean, varianceLimitCents: number,
+ *   payoutLimitCents: number,
  *   openShift: { id: string, openedByName: string | null, openedAt: string } | null,
  * }} Register
  * @typedef {{
@@ -783,7 +784,8 @@ export const getRefund = (refundId) => apiRequest(`/v1/refunds/${refundId}`, { b
  *   openedByName: string | null, openedAt: string, status: 'open' | 'closed',
  *   openingFloatCents: number, closedByName: string | null, closedAt: string | null,
  *   countedCents: number | null, expectedCents: number | null, varianceCents: number | null,
- *   reviewRequired: boolean,
+ *   reviewRequired: boolean, reviewedByName: string | null, reviewedAt: string | null,
+ *   reviewNote: string | null,
  * }} Shift
  * @typedef {{ items: Shift[], total: number, page: number, pageSize: number }} ShiftList
  * @typedef {Shift & {
@@ -792,9 +794,19 @@ export const getRefund = (refundId) => apiRequest(`/v1/refunds/${refundId}`, { b
  *     saleCount: number, salesTotalCents: number, refundCount: number,
  *     cashSalesCents: number | null, cardSalesCents: number | null,
  *     refundsPaidOutCents: number | null, cashRefundsCents: number | null,
- *     cardRefundsCents: number | null, expectedCashCents: number | null,
+ *     cardRefundsCents: number | null, cashInCents: number, cashOutCents: number,
+ *     expectedCashCents: number | null,
+ *   },
+ *   movements: CashMovement[],
+ *   header: {
+ *     businessName: string, vatNumber: string | null, branchAddress: string | null,
+ *     branchPhone: string | null, timezone: string,
  *   },
  * }} ShiftDetail
+ * @typedef {{
+ *   id: string, kind: 'cash_in' | 'cash_out' | 'payout', amountCents: number, reason: string,
+ *   recordedByName: string | null, approvedByName: string | null, createdAt: string,
+ * }} CashMovement
  * @typedef {{ required: boolean, shift: Shift | null }} CurrentShift
  * @typedef {{
  *   shiftId: string, countedCents: number, expectedCents: number, varianceCents: number,
@@ -811,13 +823,13 @@ export const getRefund = (refundId) => apiRequest(`/v1/refunds/${refundId}`, { b
 export const listRegisters = (branchId) =>
   apiRequest(`/v1/registers?branchId=${encodeURIComponent(branchId)}`, { business: true });
 
-/** @param {{ branchId: string, name: string, varianceLimitCents?: number }} body @returns {Promise<Register>} */
+/** @param {{ branchId: string, name: string, varianceLimitCents?: number, payoutLimitCents?: number }} body @returns {Promise<Register>} */
 export const createRegister = (body) =>
   apiRequest('/v1/registers', { method: 'POST', business: true, json: body });
 
 /**
  * @param {string} registerId
- * @param {{ name?: string, isActive?: boolean, varianceLimitCents?: number }} body
+ * @param {{ name?: string, isActive?: boolean, varianceLimitCents?: number, payoutLimitCents?: number }} body
  */
 export const updateRegister = (registerId, body) =>
   apiRequest(`/v1/registers/${registerId}`, { method: 'PATCH', business: true, json: body });
@@ -857,7 +869,7 @@ export const closeShift = (shiftId, body) =>
  * A branch's shifts, newest first (a cashier sees only their own).
  *
  * @param {string} branchId
- * @param {{ status?: 'open' | 'closed', page?: number, pageSize?: number }} [options]
+ * @param {{ status?: 'open' | 'closed', needsReview?: 'true', page?: number, pageSize?: number }} [options]
  * @returns {Promise<ShiftList>}
  */
 export const listShifts = (branchId, options = {}) => {
@@ -870,3 +882,28 @@ export const listShifts = (branchId, options = {}) => {
 
 /** @param {string} shiftId @returns {Promise<ShiftDetail>} */
 export const getShift = (shiftId) => apiRequest(`/v1/shifts/${shiftId}`, { business: true });
+
+// ---- Cash movements and review (Phase 5b) -----------------------------------------
+
+/**
+ * Records cash in, cash out (a safe drop) or a payout (an expense) on an open
+ * shift, always with a reason. A cashier may take money out up to the register's
+ * payout limit; above it only a manager can record it. The server decides.
+ *
+ * @param {string} shiftId
+ * @param {{ kind: 'cash_in' | 'cash_out' | 'payout', amountCents: number, reason: string }} body
+ * @returns {Promise<{ movementId: string, kind: string, amountCents: number }>}
+ */
+export const recordCashMovement = (shiftId, body) =>
+  apiRequest(`/v1/shifts/${shiftId}/movements`, { method: 'POST', business: true, json: body });
+
+/**
+ * A manager records that they have looked at a close the server flagged for a
+ * large difference. Allowed once per shift.
+ *
+ * @param {string} shiftId
+ * @param {{ note?: string }} body
+ * @returns {Promise<{ shiftId: string, ownShift: boolean }>}
+ */
+export const reviewShift = (shiftId, body) =>
+  apiRequest(`/v1/shifts/${shiftId}/review`, { method: 'POST', business: true, json: body });

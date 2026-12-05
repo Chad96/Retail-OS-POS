@@ -6,6 +6,8 @@ import type {
   CreateRegisterBody,
   ListShiftsQuery,
   OpenShiftBody,
+  RecordMovementBody,
+  ReviewResultDto,
   UpdateRegisterBody,
 } from './registers.schema.js';
 
@@ -15,6 +17,7 @@ export interface RegisterRow {
   name: string;
   is_active: boolean;
   variance_limit_cents: number | string;
+  payout_limit_cents: number | string;
 }
 
 export interface ShiftRow {
@@ -33,11 +36,24 @@ export interface ShiftRow {
   variance_reason: string | null;
   closing_note: string | null;
   review_required: boolean;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
 }
 
-const REGISTER_COLUMNS = 'id, branch_id, name, is_active, variance_limit_cents';
+export interface MovementRow {
+  id: string;
+  kind: 'cash_in' | 'cash_out' | 'payout';
+  amount_cents: number | string;
+  reason: string;
+  recorded_by: string;
+  approved_by: string | null;
+  created_at: string;
+}
+
+const REGISTER_COLUMNS = 'id, branch_id, name, is_active, variance_limit_cents, payout_limit_cents';
 const SHIFT_COLUMNS =
-  'id, branch_id, register_id, opened_by, opened_at, opening_float_cents, status, closed_by, closed_at, counted_cents, expected_cents, variance_cents, variance_reason, closing_note, review_required';
+  'id, branch_id, register_id, opened_by, opened_at, opening_float_cents, status, closed_by, closed_at, counted_cents, expected_cents, variance_cents, variance_reason, closing_note, review_required, reviewed_by, reviewed_at, review_note';
 
 /** A branch's registers (Row Level Security applies). */
 export async function loadRegisters(
@@ -121,6 +137,7 @@ export async function insertRegister(
       ...(body.varianceLimitCents !== undefined
         ? { variance_limit_cents: body.varianceLimitCents }
         : {}),
+      ...(body.payoutLimitCents !== undefined ? { payout_limit_cents: body.payoutLimitCents } : {}),
     })
     .select(REGISTER_COLUMNS)
     .single();
@@ -138,6 +155,7 @@ export async function patchRegister(
   if (body.name !== undefined) patch.name = body.name;
   if (body.isActive !== undefined) patch.is_active = body.isActive;
   if (body.varianceLimitCents !== undefined) patch.variance_limit_cents = body.varianceLimitCents;
+  if (body.payoutLimitCents !== undefined) patch.payout_limit_cents = body.payoutLimitCents;
   const { error } = await service
     .from('registers')
     .update(patch)
@@ -194,6 +212,9 @@ export async function loadShifts(
     .order('opened_at', { ascending: false })
     .range((query.page - 1) * query.pageSize, query.page * query.pageSize - 1);
   if (query.status) request = request.eq('status', query.status);
+  if (query.needsReview) {
+    request = request.eq('status', 'closed').eq('review_required', true).is('reviewed_at', null);
+  }
   const { data, error, count } = await request;
   const past = pastTheEnd(error);
   if (past !== null) return { rows: [], total: past };
@@ -257,6 +278,64 @@ export async function rpcCloseShift(
   };
 }
 
+/** The cash movements on a shift, oldest first (Row Level Security applies). */
+export async function loadMovements(
+  userDb: SupabaseClient,
+  businessId: string,
+  shiftId: string,
+): Promise<MovementRow[]> {
+  const { data, error } = await userDb
+    .from('cash_movements')
+    .select('id, kind, amount_cents, reason, recorded_by, approved_by, created_at')
+    .eq('business_id', businessId)
+    .eq('shift_id', shiftId)
+    .order('created_at');
+  throwIfError(error);
+  return (data ?? []) as MovementRow[];
+}
+
+export async function rpcRecordMovement(
+  service: SupabaseClient,
+  actorUserId: string,
+  businessId: string,
+  shiftId: string,
+  body: RecordMovementBody,
+): Promise<{ movementId: string; kind: RecordMovementBody['kind']; amountCents: number }> {
+  const { data, error } = await service.rpc('record_cash_movement', {
+    p_actor: actorUserId,
+    p_business_id: businessId,
+    p_shift_id: shiftId,
+    p_kind: body.kind,
+    p_amount_cents: body.amountCents,
+    p_reason: body.reason,
+  });
+  throwIfError(error);
+  const r = data as {
+    movementId: string;
+    kind: RecordMovementBody['kind'];
+    amountCents: number | string;
+  };
+  return { movementId: r.movementId, kind: r.kind, amountCents: Number(r.amountCents) };
+}
+
+export async function rpcReviewShift(
+  service: SupabaseClient,
+  actorUserId: string,
+  businessId: string,
+  shiftId: string,
+  note: string | undefined,
+): Promise<ReviewResultDto> {
+  const { data, error } = await service.rpc('review_shift', {
+    p_actor: actorUserId,
+    p_business_id: businessId,
+    p_shift_id: shiftId,
+    p_note: note ?? null,
+  });
+  throwIfError(error);
+  const r = data as { shiftId: string; ownShift: boolean };
+  return { shiftId: r.shiftId, ownShift: Boolean(r.ownShift) };
+}
+
 export interface RawShiftTotals {
   saleCount: number | string;
   salesTotalCents: number | string;
@@ -266,6 +345,9 @@ export interface RawShiftTotals {
   refundsPaidOutCents: number | string;
   cashRefundsCents: number | string;
   cardRefundsCents: number | string;
+  movementCount: number | string;
+  cashInCents: number | string;
+  cashOutCents: number | string;
   expectedCashCents: number | string;
 }
 

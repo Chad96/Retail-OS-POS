@@ -8,7 +8,9 @@ import {
   listRegistersQuery,
   listShiftsQuery,
   openShiftBody,
+  recordMovementBody,
   registerParams,
+  reviewShiftBody,
   shiftParams,
   updateRegisterBody,
 } from './registers.schema.js';
@@ -20,6 +22,8 @@ import {
   listRegisters,
   listShifts,
   openShift,
+  recordMovement,
+  reviewShift,
   updateRegister,
   type Db,
 } from './registers.service.js';
@@ -111,6 +115,36 @@ export async function registersRoutes(
       requireBusiness(request),
       shiftId,
       body,
+    );
+  });
+  // Cash in, cash out or a payout on an open shift. The database applies who may record what.
+  app.post(
+    '/shifts/:shiftId/movements',
+    operate,
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const { shiftId } = shiftParams.parse(request.params);
+      const body = recordMovementBody.parse(request.body);
+      const result = await recordMovement(
+        db(request),
+        requireUser(request).id,
+        requireBusiness(request),
+        shiftId,
+        body,
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  // A manager's review of a close the database flagged for a large difference.
+  app.post('/shifts/:shiftId/review', manage, async (request) => {
+    const { shiftId } = shiftParams.parse(request.params);
+    const body = reviewShiftBody.parse(request.body);
+    return reviewShift(
+      db(request),
+      requireUser(request).id,
+      requireBusiness(request),
+      shiftId,
+      body.note,
     );
   });
 }

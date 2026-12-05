@@ -1,4 +1,4 @@
-import { h } from '../../core/dom/h.js';
+import { h, replaceChildren } from '../../core/dom/h.js';
 import {
   listRegisters,
   listShifts,
@@ -10,11 +10,13 @@ import { formatMoney } from '../../core/format/money.js';
 import { createBadge } from '../../components/badge/badge.js';
 import { createButton } from '../../components/button/button.js';
 import { createEmptyState } from '../../components/feedback/empty-state.js';
+import { createCheckbox } from '../../components/form/choice.js';
 import { createPageHeader } from '../../components/page-header/page-header.js';
 import { createPagination } from '../../components/pagination/pagination.js';
 import { createTable } from '../../components/table/table.js';
 import { confirmDialog } from '../../components/overlay/confirm.js';
 import { toast } from '../../components/toast/toast.js';
+import { openCashMovementDialog } from './cash-movement-dialog.js';
 import { describeVariance, openCloseShiftDialog } from './close-shift-dialog.js';
 import { openOpenShiftDialog } from './open-shift-dialog.js';
 import { openRegisterDialog } from './register-dialog.js';
@@ -44,6 +46,7 @@ export default {
     let requestId = 0;
     let branchId = workspace.getState().activeBranchId;
     let historyPage = 1;
+    let onlyReview = false;
     /** @type {import('../../core/api/resources.js').Register[]} */
     let registers = [];
     /** @type {import('../../core/api/resources.js').Shift | null} */
@@ -63,14 +66,15 @@ export default {
     function renderMine() {
       const branch = currentBranch();
       if (!branch || !canOperate) {
-        myPanel.replaceChildren();
+        replaceChildren(myPanel);
         myPanel.hidden = true;
         return;
       }
       myPanel.hidden = false;
       if (mine) {
         const shift = mine;
-        myPanel.replaceChildren(
+        replaceChildren(
+          myPanel,
           h('h2', { id: 'registers-mine-title', class: 'registers-mine__title' }, 'Your register'),
           h(
             'p',
@@ -87,6 +91,20 @@ export default {
                 void openShiftDetailDialog({
                   shiftId: shift.id,
                   registerName: shift.register.name,
+                  canManage,
+                  onChanged: () => void refresh(),
+                }),
+            }),
+            createButton({
+              label: 'Cash in or out',
+              icon: 'wallet',
+              onClick: () =>
+                void openCashMovementDialog({
+                  shift,
+                  canApprove: canManage,
+                  payoutLimitCents: registers.find((r) => r.id === shift.register.id)
+                    ?.payoutLimitCents,
+                  onRecorded: () => void refresh(),
                 }),
             }),
             createButton({
@@ -103,7 +121,8 @@ export default {
         );
       } else {
         const free = registers.some((r) => r.isActive && !r.openShift);
-        myPanel.replaceChildren(
+        replaceChildren(
+          myPanel,
           h('h2', { id: 'registers-mine-title', class: 'registers-mine__title' }, 'Your register'),
           h(
             'p',
@@ -204,7 +223,25 @@ export default {
                   label: `See ${register.name}`,
                   size: 'sm',
                   onClick: () =>
-                    void openShiftDetailDialog({ shiftId, registerName: register.name }),
+                    void openShiftDetailDialog({
+                      shiftId,
+                      registerName: register.name,
+                      canManage,
+                      onChanged: () => void refresh(),
+                    }),
+                }),
+                createButton({
+                  label: `Cash in or out on ${register.name}`,
+                  size: 'sm',
+                  onClick: () => {
+                    const branch = currentBranch();
+                    if (!branch || !register.openShift) return;
+                    void openCashMovementDialog({
+                      shift: stubShift(register, register.openShift, branch),
+                      canApprove: true,
+                      onRecorded: () => void refresh(),
+                    });
+                  },
                 }),
               );
               if (mine?.id !== shiftId) {
@@ -247,6 +284,36 @@ export default {
       ],
     });
 
+    /**
+     * The shift in the register list is a summary; dialogs that act on it only need who, when
+     * and which register.
+     *
+     * @param {import('../../core/api/resources.js').Register} register
+     * @param {NonNullable<import('../../core/api/resources.js').Register['openShift']>} openShift
+     * @param {{ id: string, name: string }} branch
+     * @returns {import('../../core/api/resources.js').Shift}
+     */
+    function stubShift(register, openShift, branch) {
+      return {
+        id: openShift.id,
+        register: { id: register.id, name: register.name },
+        branch: { id: branch.id, name: branch.name },
+        openedByName: openShift.openedByName,
+        openedAt: openShift.openedAt,
+        status: 'open',
+        openingFloatCents: 0,
+        closedByName: null,
+        closedAt: null,
+        countedCents: null,
+        expectedCents: null,
+        varianceCents: null,
+        reviewRequired: false,
+        reviewedByName: null,
+        reviewedAt: null,
+        reviewNote: null,
+      };
+    }
+
     /** @param {import('../../core/api/resources.js').Register} register */
     async function forceClose(register) {
       const openShift = register.openShift;
@@ -255,21 +322,7 @@ export default {
       if (!branch) return;
       // The shift in the list is a summary; the dialog only needs who and when.
       void openCloseShiftDialog({
-        shift: {
-          id: openShift.id,
-          register: { id: register.id, name: register.name },
-          branch: { id: branch.id, name: branch.name },
-          openedByName: openShift.openedByName,
-          openedAt: openShift.openedAt,
-          status: 'open',
-          openingFloatCents: 0,
-          closedByName: null,
-          closedAt: null,
-          countedCents: null,
-          expectedCents: null,
-          varianceCents: null,
-          reviewRequired: false,
-        },
+        shift: stubShift(register, openShift, branch),
         someoneElses: true,
         onClosed: () => void refresh(),
       });
@@ -303,7 +356,12 @@ export default {
       loading: true,
       rowKey: (shift) => shift.id,
       onRowClick: (shift) =>
-        void openShiftDetailDialog({ shiftId: shift.id, registerName: shift.register.name }),
+        void openShiftDetailDialog({
+          shiftId: shift.id,
+          registerName: shift.register.name,
+          canManage,
+          onChanged: () => void refresh(),
+        }),
       columns: [
         { key: 'register', header: 'Register', render: (shift) => shift.register.name },
         { key: 'by', header: 'Opened by', render: (shift) => shift.openedByName ?? '-' },
@@ -333,18 +391,27 @@ export default {
           render: (shift) => {
             if (shift.varianceCents === null) return '-';
             const text = describeVariance(shift.varianceCents);
-            return shift.reviewRequired
-              ? h(
-                  'span',
-                  { class: 'register-variance' },
-                  text,
-                  ' ',
-                  createBadge({ label: 'Review', tone: 'warning' }),
-                )
-              : text;
+            if (!shift.reviewRequired) return text;
+            return h(
+              'span',
+              { class: 'register-variance' },
+              text,
+              ' ',
+              shift.reviewedAt
+                ? createBadge({ label: 'Reviewed', tone: 'success' })
+                : createBadge({ label: 'Needs review', tone: 'warning' }),
+            );
           },
         },
       ],
+    });
+    const reviewFilter = createCheckbox({
+      label: 'Only shifts that need a review',
+      onChange: (checked) => {
+        onlyReview = checked;
+        historyPage = 1;
+        void loadHistory();
+      },
     });
     const pagination = createPagination({
       page: historyPage,
@@ -363,13 +430,25 @@ export default {
       const id = ++requestId;
       const forBranch = branchId;
       historyTable.setLoading(true);
-      historyTable.setEmpty({
-        title: 'No shifts yet',
-        description: 'Shifts appear here once a register has been opened.',
-        icon: 'wallet',
-      });
+      historyTable.setEmpty(
+        onlyReview
+          ? {
+              title: 'Nothing needs review',
+              description: 'Every flagged close has been looked at.',
+              icon: 'wallet',
+            }
+          : {
+              title: 'No shifts yet',
+              description: 'Shifts appear here once a register has been opened.',
+              icon: 'wallet',
+            },
+      );
       try {
-        const result = await listShifts(forBranch, { page: historyPage, pageSize: PAGE_SIZE });
+        const result = await listShifts(forBranch, {
+          page: historyPage,
+          pageSize: PAGE_SIZE,
+          ...(onlyReview ? { needsReview: 'true' } : {}),
+        });
         if (destroyed || id !== requestId) return;
         historyTable.setRows(result.items);
         pagination.update({ page: result.page, total: result.total, pageSize: PAGE_SIZE });
@@ -452,6 +531,7 @@ export default {
               h('h2', { class: 'registers-section' }, 'Registers'),
               h('div', { class: 'registers-content' }, registerTable.el),
               h('h2', { class: 'registers-section' }, 'Shift history'),
+              canManage ? reviewFilter.el : null,
               h('div', { class: 'registers-content' }, historyTable.el, pagination.el),
             ]
           : [noBranch]),

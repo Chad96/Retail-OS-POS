@@ -2,11 +2,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { BusinessContext } from '../../core/auth/auth.types.js';
 import { recordAudit } from '../../core/audit/audit.js';
 import { ConflictError, NotFoundError } from '../../core/errors/app-error.js';
-import { loadBranchNames } from '../sales/sales.repository.js';
+import { loadBranchNames, loadReceiptHeader } from '../sales/sales.repository.js';
 import { branchIsVisible } from '../stock/stock.repository.js';
 import {
   branchHasActiveRegister,
   insertRegister,
+  loadMovements,
   loadMyOpenShift,
   loadOpenShiftsForRegisters,
   loadRegister,
@@ -17,6 +18,8 @@ import {
   patchRegister,
   rpcCloseShift,
   rpcOpenShift,
+  rpcRecordMovement,
+  rpcReviewShift,
   rpcShiftTotals,
   type RegisterRow,
   type ShiftRow,
@@ -28,7 +31,10 @@ import type {
   CurrentShiftDto,
   ListShiftsQuery,
   OpenShiftBody,
+  RecordMovementBody,
+  RecordMovementResultDto,
   RegisterDto,
+  ReviewResultDto,
   ShiftDetailDto,
   ShiftDto,
   ShiftListDto,
@@ -81,6 +87,9 @@ function toShiftDto(
     expectedCents: reveal ? numOrNull(row.expected_cents) : null,
     varianceCents: reveal ? numOrNull(row.variance_cents) : null,
     reviewRequired: row.review_required,
+    reviewedByName: row.reviewed_by ? (context.people.get(row.reviewed_by) ?? null) : null,
+    reviewedAt: row.reviewed_at,
+    reviewNote: row.review_note,
   };
 }
 
@@ -91,7 +100,13 @@ async function shiftContext(db: Db, business: BusinessContext, rows: ShiftRow[])
     Promise.all(registerIds.map((id) => loadRegister(db.userDb, business.businessId, id))),
     loadBranchNames(db.service, business.businessId, [...new Set(rows.map((r) => r.branch_id))]),
     loadStaffNames(db.service, [
-      ...new Set(rows.flatMap((r) => [r.opened_by, ...(r.closed_by ? [r.closed_by] : [])])),
+      ...new Set(
+        rows.flatMap((r) => [
+          r.opened_by,
+          ...(r.closed_by ? [r.closed_by] : []),
+          ...(r.reviewed_by ? [r.reviewed_by] : []),
+        ]),
+      ),
     ]),
   ]);
   const registers = new Map<string, string>();
@@ -110,6 +125,7 @@ function toRegisterDto(
     name: row.name,
     isActive: row.is_active,
     varianceLimitCents: num(row.variance_limit_cents),
+    payoutLimitCents: num(row.payout_limit_cents),
     openShift: openShift
       ? {
           id: openShift.id,
@@ -247,13 +263,30 @@ export async function getShift(
 ): Promise<ShiftDetailDto> {
   const row = await loadShift(db.userDb, business.businessId, shiftId);
   if (!row) throw new NotFoundError('Shift not found');
-  const [context, totals] = await Promise.all([
+  const [context, totals, movementRows, header] = await Promise.all([
     shiftContext(db, business, [row]),
     rpcShiftTotals(db.service, business.businessId, shiftId),
+    loadMovements(db.userDb, business.businessId, shiftId),
+    loadReceiptHeader(db.service, business.businessId, row.branch_id),
+  ]);
+  const movementPeople = await loadStaffNames(db.service, [
+    ...new Set(
+      movementRows.flatMap((m) => [m.recorded_by, ...(m.approved_by ? [m.approved_by] : [])]),
+    ),
   ]);
   const reveal = row.status === 'closed' || context.showExpected;
   return {
     ...toShiftDto(row, context),
+    header,
+    movements: movementRows.map((m) => ({
+      id: m.id,
+      kind: m.kind,
+      amountCents: num(m.amount_cents),
+      reason: m.reason,
+      recordedByName: movementPeople.get(m.recorded_by) ?? null,
+      approvedByName: m.approved_by ? (movementPeople.get(m.approved_by) ?? null) : null,
+      createdAt: m.created_at,
+    })),
     varianceReason: row.variance_reason,
     closingNote: row.closing_note,
     totals: {
@@ -267,7 +300,31 @@ export async function getShift(
       refundsPaidOutCents: reveal ? num(totals.refundsPaidOutCents) : null,
       cashRefundsCents: reveal ? num(totals.cashRefundsCents) : null,
       cardRefundsCents: reveal ? num(totals.cardRefundsCents) : null,
+      cashInCents: num(totals.cashInCents),
+      cashOutCents: num(totals.cashOutCents),
       expectedCashCents: reveal ? num(totals.expectedCashCents) : null,
     },
   };
+}
+
+/** Records cash in, cash out or a payout on an open shift. The database applies the limits. */
+export function recordMovement(
+  db: Db,
+  actorUserId: string,
+  business: BusinessContext,
+  shiftId: string,
+  body: RecordMovementBody,
+): Promise<RecordMovementResultDto> {
+  return rpcRecordMovement(db.service, actorUserId, business.businessId, shiftId, body);
+}
+
+/** A manager records that they have looked at a close the database flagged. */
+export function reviewShift(
+  db: Db,
+  actorUserId: string,
+  business: BusinessContext,
+  shiftId: string,
+  note: string | undefined,
+): Promise<ReviewResultDto> {
+  return rpcReviewShift(db.service, actorUserId, business.businessId, shiftId, note);
 }

@@ -1,5 +1,5 @@
 import { getSale } from '../../core/api/resources.js';
-import { h } from '../../core/dom/h.js';
+import { h, replaceChildren } from '../../core/dom/h.js';
 import { describeApiError } from '../../core/forms/api-errors.js';
 import { formatMoney } from '../../core/format/money.js';
 import { createButton } from '../../components/button/button.js';
@@ -55,7 +55,9 @@ export function openSaleReceiptDialog({
       const sale = await getSale(saleId);
       if (!modal.isOpen()) return;
       const viewer = createReceiptViewer(sale);
-      body.replaceChildren(viewer.el, createCreditNotes(sale));
+      // The null-safe helper: with no refunds there is no list, and the native method would
+      // print the word "null" under every receipt.
+      replaceChildren(body, viewer.el, createCreditNotes(sale));
 
       const anythingLeft = sale.items.some((item) => item.quantity - item.refundedQuantity > 0);
       modal.setFooter(

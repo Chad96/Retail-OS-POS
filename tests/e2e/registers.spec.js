@@ -69,6 +69,9 @@ test.describe('registers and shifts', () => {
     // Add a register.
     await page.goto('/registers');
     await expect(page.getByText('No registers at this branch')).toBeVisible();
+    // No active register: the "Your register" note must not print the word "null" for a missing button.
+    await expect(page.locator('.registers-mine')).toContainText('no registers yet');
+    await expect(page.locator('.registers-mine')).not.toContainText('null');
     await page.getByRole('button', { name: 'Add register' }).first().click();
     const add = page.getByRole('dialog', { name: 'Add a register' });
     await add.getByLabel('Name').fill('Till 1');
@@ -178,6 +181,8 @@ test.describe('registers and shifts', () => {
 
     await page.getByRole('button', { name: 'See this shift' }).click();
     const detail = page.getByRole('dialog', { name: /Shift on Front counter/ });
+    await expect(detail).toContainText('Starting float');
+    await expect(detail).not.toContainText('null');
     await expect(detail).toContainText('Starting float');
     await expect(detail).toContainText('appear once you have counted');
     await expect(detail).not.toContainText('Should be in the drawer');

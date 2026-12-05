@@ -74,6 +74,9 @@ test.describe('receipts and sales history', () => {
     await done.getByRole('button', { name: 'Receipt' }).click();
     const receiptDialog = page.getByRole('dialog', { name: `Receipt ${invoice}` });
     const slip = receiptDialog.getByRole('article');
+    // A sale with no refunds has no refund list; it must not print the word "null" instead.
+    await expect(slip).toBeVisible();
+    await expect(receiptDialog).not.toContainText('null');
     await expect(slip).toContainText('Rooibos tea');
     await expect(slip).toContainText(invoice);
     await expect(slip).toContainText('VAT included');
@@ -149,6 +152,9 @@ test.describe('parked sales', () => {
     await cart.getByRole('button', { name: /Parked sales/ }).click();
     const list = page.getByRole('dialog', { name: 'Parked sales' });
     await expect(list).toContainText('Lady in the blue coat');
+    // With an empty basket there is no "finish the current sale" note, and no stray "null".
+    await expect(list).not.toContainText('null');
+    await expect(list).not.toContainText('Finish or park the current sale');
     await expect(list).toContainText('1 x Maize meal');
     await list.getByRole('button', { name: 'Pick up' }).click();
 
@@ -191,6 +197,8 @@ test.describe('parked sales', () => {
     if (isMobile) await page.getByRole('button', { name: 'Keep selling' }).click();
     await scan(page, '6001230000042');
     await openCart(page, isMobile);
+    // The scan looks the item up first; open the list only once it is really in the sale.
+    await expect(cart.getByText('Salt', { exact: true })).toBeVisible();
     await cart.getByRole('button', { name: /Parked sales/ }).click();
     const list = page.getByRole('dialog', { name: 'Parked sales' });
     await expect(list).toContainText('Finish or park the current sale');

@@ -141,7 +141,7 @@ export function createReceipt(sale, { width = '80mm' } = {}) {
  * @param {import('./receipt-format.js').PaperWidth} width
  * @returns {Promise<void>} Resolves when the print dialog has closed.
  */
-function printSlip(render, width) {
+export function printSlip(render, width) {
   const root = h('div', { class: 'receipt-print-root' }, render(width));
   // @page cannot be set from a class, so the paper size is written when printing.
   const pageStyle = h(

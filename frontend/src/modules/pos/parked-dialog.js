@@ -4,7 +4,7 @@ import {
   parkSale,
   resumeParkedSale,
 } from '../../core/api/resources.js';
-import { h } from '../../core/dom/h.js';
+import { h, replaceChildren } from '../../core/dom/h.js';
 import { describeApiError } from '../../core/forms/api-errors.js';
 import { createButton, setButtonLoading } from '../../components/button/button.js';
 import { createAlert } from '../../components/feedback/alert.js';
@@ -212,7 +212,9 @@ export function openParkedSalesDialog({ branch, basketIsEmpty, onResume, onChang
         );
         return;
       }
-      body.replaceChildren(
+      // The null-safe helper: the native method would print the word "null" for the missing alert.
+      replaceChildren(
+        body,
         basketIsEmpty()
           ? null
           : createAlert({

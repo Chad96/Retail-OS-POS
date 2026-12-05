@@ -35,6 +35,12 @@ export function openRegisterDialog({ branch, register, onSaved }) {
     hint: 'When the counted cash differs from what was expected by more than this, a manager is asked to review it.',
   });
 
+  const payout = createMoneyField({
+    label: 'Most a cashier can take out at once',
+    valueCents: register?.payoutLimitCents ?? 20000,
+    hint: 'Cash out and payouts above this need a manager to record them.',
+  });
+
   const submit = createButton({
     label: register ? 'Save changes' : 'Add register',
     variant: 'primary',
@@ -60,15 +66,22 @@ export function openRegisterDialog({ branch, register, onSaved }) {
         name.setError(null);
         const allowed = limit.read();
         if (!allowed.ok) return;
+        const payoutLimit = payout.read();
+        if (!payoutLimit.ok) return;
         setButtonLoading(submit, true);
         try {
           if (register) {
-            await updateRegister(register.id, { name: trimmed, varianceLimitCents: allowed.cents });
+            await updateRegister(register.id, {
+              name: trimmed,
+              varianceLimitCents: allowed.cents,
+              payoutLimitCents: payoutLimit.cents,
+            });
           } else {
             await createRegister({
               branchId: branch.id,
               name: trimmed,
               varianceLimitCents: allowed.cents,
+              payoutLimitCents: payoutLimit.cents,
             });
           }
           modal.close('saved');
@@ -92,6 +105,7 @@ export function openRegisterDialog({ branch, register, onSaved }) {
     alertSlot,
     name.el,
     limit.el,
+    payout.el,
   );
 
   const modal = createModal({

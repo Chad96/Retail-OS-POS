@@ -1,6 +1,6 @@
-# Checkout (Phase 4a and 4b)
+# Checkout (Phase 4a, 4b and 4c)
 
-What exists after slice 4b: the till screen, server-priced sales, discounts, cash and card payments, invoice numbers and the stock effect (4a); receipts, the sales history and parked sales (4b). Refunds and exchanges are slice 4c. Registers and shifts arrive in Phase 5, so a sale is recorded against a branch and a cashier but not yet against a cash drawer.
+What exists after slice 4b: the till screen, server-priced sales, discounts, cash and card payments, invoice numbers and the stock effect (4a); receipts, the sales history and parked sales (4b); refunds and exchanges (4c). Registers and shifts arrive in Phase 5, so a sale is recorded against a branch and a cashier but not yet against a cash drawer.
 
 ## The rule that matters most
 
@@ -46,7 +46,7 @@ Every sale carries a reference chosen by the till. If the same reference arrives
 
 ## What a sale keeps
 
-A completed sale is **immutable**: no update and no delete, for anyone, enforced by triggers and by removing the privilege from the backend role. Each line stores a snapshot of what was sold (description, SKU, unit, price, VAT category, rate and treatment), so history never changes when the catalogue does. What each line cost is kept in a separate table behind the cost permission, like cost prices. Mistakes are fixed by refunds (slice 4c), never by editing a sale.
+A completed sale is **immutable**: no update and no delete, for anyone, enforced by triggers and by removing the privilege from the backend role. Each line stores a snapshot of what was sold (description, SKU, unit, price, VAT category, rate and treatment), so history never changes when the catalogue does. What each line cost is kept in a separate table behind the cost permission, like cost prices. Mistakes are fixed by refunds (see below), never by editing a sale.
 
 ## Permissions
 
@@ -96,3 +96,42 @@ A cashier can set a half-built sale aside and pick it up again, on this till or 
 - **Offline.** Parked sales live on the server, so parking and picking up need a connection. Local-only parking for offline tills is Phase 9.
 
 Endpoints (all `sales.create`): `GET /v1/parked-sales?branchId=`, `POST /v1/parked-sales`, `POST /v1/parked-sales/:id/resume`, `DELETE /v1/parked-sales/:id`.
+
+## Refunds and exchanges (4c)
+
+A completed sale never changes. A return or a mistake is put right by a **refund**: a new record linked to the sale. In South Africa a refund of a tax invoice is a **credit note** (it reduces the VAT on the invoice), so each refund has its own gap-free number in a separate series (`CN-000001`), taken inside the same transaction, like invoice numbers. The document is headed "Credit note" for a VAT-registered business and "Refund receipt" otherwise, and refers back to the invoice it adjusts.
+
+**Who:** owners and managers only (`sales.refund`). Anyone who may view sales may read a credit note. A reason is required, and the refund is audited as `sale.refunded`.
+
+**The rule that matters most, again:** the database works out every amount. The browser says WHICH lines (by the line number on the receipt) and HOW MANY, whether returned items are damaged, and how the money goes back. The API rejects any amount, total or user id. The refund dialog shows a preview computed with the same rules ([refund.js](../../frontend/src/core/pricing/refund.js)); the credit note always shows what the server stored.
+
+### How a refund is worked out
+
+1. **What the customer actually paid.** A line's value is its line total after discounts (including its share of any whole-sale discount), not the shelf price.
+2. **Cumulative shares.** A line refunded in parts is worked out cumulatively: `round_half_up(line total x quantity refunded so far / quantity sold)`. This refund's share is the difference from the previous cumulative figure. So a line of three units worth R20.00 refunds as R6.67, R6.66, R6.67: several partial refunds add up to **exactly** what was paid, never a cent more, and refunding the whole line gives back exactly the line total.
+3. **VAT** is the VAT contained in each cumulative amount (same function as a sale), never more than the line carried, so the VAT across all refunds of a line adds up to the sale's VAT. Zero-rated and exempt items carry none.
+4. **Nothing is refunded twice.** The quantity still refundable is what was sold minus what earlier refunds took back. Two people refunding the same item at the same moment: one succeeds, one is told it was already refunded (the refund is serialised per sale).
+
+### How the money goes back
+
+- **Card:** an amount and the **reference shown by the card machine for the refund**, which is required: we never claim a card refund succeeded on our own. A sale's card refunds are limited to what was paid by card on that sale, less card refunds already made, so money only returns to cards that paid.
+- **Cash:** never named; it is whatever the cards do not cover. When the **whole** refund goes back in cash it is rounded to the nearest 5 cents, as a cash sale is (stored on the refund as `rounding_cents`, so the books reconcile: `paid_out = total + rounding`). Anything involving a card is not rounded.
+- The till shows how much goes to the card and how much in cash, and refuses to submit a payout that does not add up.
+
+### Stock
+
+Returned items go back into the stock of the branch where they came in (which may differ from the sale's branch) as a `refund` movement linked to the credit note. Ticking "Damaged" leaves them out of stock (the credit note records that they were not returned to stock). Items that do not track stock make no movement.
+
+### Exchanges
+
+An exchange is a refund marked `kind = exchange`. After it, the credit note offers "Ring up the replacement", which opens the till with a note that is kept on the new sale (`Exchange for INV-000012 (credit note CN-000003)`), so the two records can be matched up.
+
+**Known limitation:** the two are separate transactions, not one netted settlement. The customer is paid back for what they return (cash or card) and pays in full for the replacement. The totals are right and both records are auditable, but the till does not yet offset one against the other. Netting them (a credit applied as a payment on the new sale) is a later refinement and will need a change to `create_sale`.
+
+### Immutability and retries
+
+Refunds, their lines and their payments cannot be updated or deleted, by anyone (triggers, and the privilege is removed from the backend role). Every refund carries a reference chosen by the dialog; the same reference arriving again (a double click, a retry after a dropped connection) returns the **first** refund (HTTP 200, `replayed: true`) and pays out and restocks exactly once.
+
+### Endpoints
+
+`POST /v1/sales/:saleId/refunds` (`sales.refund`; 201, or 200 for a replay) and `GET /v1/refunds/:refundId` (`sales.view`). `GET /v1/sales/:id` now also returns the sale's refunds, each line's refunded quantity and how much card money can still go back; `GET /v1/sales` returns `refundedCents` for the "Refunded" / "Part refunded" badges.

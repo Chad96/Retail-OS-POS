@@ -2,6 +2,7 @@ import { h } from '../../core/dom/h.js';
 import { listSales } from '../../core/api/resources.js';
 import { describeApiError } from '../../core/forms/api-errors.js';
 import { formatMoney } from '../../core/format/money.js';
+import { createBadge } from '../../components/badge/badge.js';
 import { createButton } from '../../components/button/button.js';
 import { createEmptyState } from '../../components/feedback/empty-state.js';
 import { createInput } from '../../components/form/input.js';
@@ -32,6 +33,22 @@ export default {
   render(outlet, ctx) {
     const { workspace, auth } = ctx.services;
     const myId = auth.getState().user?.id ?? '';
+    const canRefund = workspace.can('sales.refund');
+
+    /** Opens a sale's receipt; people who may refund can refund or exchange from it. */
+    const openSale = (/** @type {import('../../core/api/resources.js').SaleSummary} */ sale) =>
+      void openSaleReceiptDialog({
+        saleId: sale.id,
+        invoiceNumber: sale.invoiceNumber,
+        canRefund,
+        branch: currentBranch(),
+        onChanged: () => void load(),
+        // An exchange: ring up the replacement at the till, noting what it replaces.
+        onExchange: (note) =>
+          void ctx.router.navigate(
+            `/pos?exchange=${encodeURIComponent(note.creditNumber)}&invoice=${encodeURIComponent(note.invoiceNumber)}`,
+          ),
+      });
 
     const initialFrom = ctx.query.get('from') ?? '';
     const initialTo = ctx.query.get('to') ?? '';
@@ -132,8 +149,7 @@ export default {
       caption: 'Sales',
       loading: true,
       rowKey: (sale) => sale.id,
-      onRowClick: (sale) =>
-        void openSaleReceiptDialog({ saleId: sale.id, invoiceNumber: sale.invoiceNumber }),
+      onRowClick: openSale,
       columns: [
         {
           key: 'invoice',
@@ -147,14 +163,21 @@ export default {
                 // The row is clickable too; this makes it reachable by keyboard.
                 onClick: (/** @type {Event} */ event) => {
                   event.stopPropagation();
-                  void openSaleReceiptDialog({
-                    saleId: sale.id,
-                    invoiceNumber: sale.invoiceNumber,
-                  });
+                  openSale(sale);
                 },
               },
               sale.invoiceNumber,
             ),
+        },
+        {
+          key: 'status',
+          header: 'Status',
+          render: (sale) => {
+            if (sale.refundedCents <= 0) return '';
+            return sale.refundedCents >= sale.totalCents
+              ? createBadge({ label: 'Refunded', tone: 'neutral', dot: true })
+              : createBadge({ label: 'Part refunded', tone: 'warning', dot: true });
+          },
         },
         {
           key: 'when',

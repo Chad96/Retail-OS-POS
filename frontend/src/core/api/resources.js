@@ -64,7 +64,7 @@ import { apiDownload, apiRequest } from './client.js';
  * @typedef {{
  *   id: string, invoiceNumber: string, branch: { id: string, name: string },
  *   cashierName: string | null, createdAt: string, itemCount: number,
- *   totalCents: number, amountDueCents: number, vatCents: number,
+ *   totalCents: number, amountDueCents: number, vatCents: number, refundedCents: number,
  * }} SaleSummary
  * @typedef {{ items: SaleSummary[], total: number, page: number, pageSize: number }} SaleList
  * @typedef {{
@@ -72,6 +72,7 @@ import { apiDownload, apiRequest } from './client.js';
  *   quantity: number, unitPriceCents: number, grossCents: number, discountCents: number,
  *   totalCents: number, vatCents: number, vatRateBps: number,
  *   taxTreatment: 'standard' | 'zero_rated' | 'exempt', taxCategoryName: string,
+ *   refundedQuantity: number,
  * }} SaleItem
  * @typedef {{
  *   method: 'cash' | 'card', amountCents: number, tenderedCents: number | null,
@@ -81,7 +82,12 @@ import { apiDownload, apiRequest } from './client.js';
  *   rateBps: number, treatment: 'standard' | 'zero_rated' | 'exempt',
  *   exclusiveCents: number, vatCents: number, inclusiveCents: number,
  * }} VatSummaryLine
+ * @typedef {{
+ *   id: string, creditNumber: string, kind: 'refund' | 'exchange', createdAt: string,
+ *   totalCents: number, paidOutCents: number, reason: string, processedByName: string | null,
+ * }} SaleRefund
  * @typedef {SaleSummary & {
+ *   refunds: SaleRefund[], refundableCardCents: number,
  *   receipt: {
  *     businessName: string, vatNumber: string | null, branchAddress: string | null,
  *     branchPhone: string | null, timezone: string,
@@ -709,3 +715,58 @@ export const resumeParkedSale = (parkedId) =>
 /** @param {string} parkedId */
 export const discardParkedSale = (parkedId) =>
   apiRequest(`/v1/parked-sales/${parkedId}`, { method: 'DELETE', business: true });
+
+// ---- Refunds and exchanges (Phase 4c) --------------------------------------------
+
+/**
+ * @typedef {{
+ *   refundId: string, creditNumber: string, saleId: string, totalCents: number,
+ *   vatCents: number, roundingCents: number, paidOutCents: number, replayed: boolean,
+ * }} RefundResult
+ * @typedef {{
+ *   id: string, creditNumber: string, kind: 'refund' | 'exchange', saleId: string,
+ *   invoiceNumber: string, branch: { id: string, name: string }, processedByName: string | null,
+ *   createdAt: string, reason: string, note: string | null, itemCount: number,
+ *   totalCents: number, vatCents: number, roundingCents: number, paidOutCents: number,
+ *   receipt: {
+ *     businessName: string, vatNumber: string | null, branchAddress: string | null,
+ *     branchPhone: string | null, timezone: string,
+ *   },
+ *   items: Array<{
+ *     lineNo: number, description: string, sku: string, unit: string, quantity: number,
+ *     unitPriceCents: number, totalCents: number, vatCents: number, vatRateBps: number,
+ *     taxTreatment: 'standard' | 'zero_rated' | 'exempt', restocked: boolean,
+ *   }>,
+ *   payments: Array<{ method: 'cash' | 'card', amountCents: number, reference: string | null }>,
+ *   vatSummary: VatSummaryLine[],
+ * }} RefundDetail
+ */
+
+/**
+ * Refunds some or all of a sale (a credit note). Only WHICH lines and HOW MANY
+ * are sent, plus how the money goes back: the server works out every amount
+ * from what the customer actually paid. Sending the same `idempotencyKey` again
+ * returns the first refund instead of paying out twice.
+ *
+ * @param {string} saleId
+ * @param {{
+ *   branchId: string,
+ *   idempotencyKey: string,
+ *   kind?: 'refund' | 'exchange',
+ *   reason: string,
+ *   note?: string,
+ *   items: Array<{ lineNo: number, quantity: number, restock: boolean }>,
+ *   payments: Array<{ method: 'cash' } | { method: 'card', amountCents: number, reference: string }>,
+ * }} body
+ * @returns {Promise<RefundResult>}
+ */
+export const createRefund = (saleId, body) =>
+  apiRequest(`/v1/sales/${saleId}/refunds`, { method: 'POST', business: true, json: body });
+
+/**
+ * A credit note, as it is read or printed.
+ *
+ * @param {string} refundId
+ * @returns {Promise<RefundDetail>}
+ */
+export const getRefund = (refundId) => apiRequest(`/v1/refunds/${refundId}`, { business: true });

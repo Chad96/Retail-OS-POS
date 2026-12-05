@@ -97,6 +97,8 @@ describe('HTTP edge behaviour (no database)', () => {
       ['POST', '/v1/sales'],
       ['GET', '/v1/parked-sales?branchId=3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
       ['POST', '/v1/parked-sales'],
+      ['POST', '/v1/sales/3f2504e0-4f89-41d3-9a0c-0305e82c3301/refunds'],
+      ['GET', '/v1/refunds/3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
       ['POST', '/v1/parked-sales/3f2504e0-4f89-41d3-9a0c-0305e82c3301/resume'],
       ['DELETE', '/v1/parked-sales/3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
       ['PUT', '/v1/products/3f2504e0-4f89-41d3-9a0c-0305e82c3301/image'],

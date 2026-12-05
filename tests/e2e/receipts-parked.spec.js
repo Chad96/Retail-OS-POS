@@ -36,6 +36,11 @@ async function openCart(page, isMobile) {
   if (isMobile) await page.getByRole('button', { name: /View sale/ }).click();
 }
 
+/** After parking or picking up on a phone the sheet closes; open it again to look at the cart. */
+async function reopenCart(page, isMobile) {
+  if (isMobile) await page.getByRole('button', { name: /View sale/ }).click();
+}
+
 const search = (page) => page.getByLabel('Scan or search products');
 
 async function scan(page, code) {
@@ -78,7 +83,7 @@ test.describe('receipts and sales history', () => {
     // The paper size changes the slip's width and is remembered.
     await receiptDialog.getByLabel('Paper').selectOption('58mm');
     await expect(slip).toHaveClass(/receipt--58mm/);
-    await receiptDialog.getByRole('button', { name: 'Close' }).click();
+    await receiptDialog.getByRole('button', { name: 'Close' }).last().click();
     await done.getByRole('button', { name: 'New sale' }).click();
 
     // The history lists it, and the receipt can be reopened from there.
@@ -130,6 +135,7 @@ test.describe('parked sales', () => {
     await parkDialog.getByRole('button', { name: 'Park sale' }).click();
 
     // The till is empty again, and nothing was sold or taken out of stock.
+    await reopenCart(page, isMobile);
     await expect(cart.getByText('Cart is empty')).toBeVisible();
     await expect(cart.getByRole('button', { name: /Parked sales \(1\)/ })).toBeVisible();
     const sales = await asOwner(owner, 'GET', `/v1/sales?branchId=${branch.id}`);
@@ -147,6 +153,7 @@ test.describe('parked sales', () => {
     await list.getByRole('button', { name: 'Pick up' }).click();
 
     // It is back in the basket at TODAY's price, and gone from the list.
+    await reopenCart(page, isMobile);
     await expect(cart.getByText('Maize meal')).toBeVisible();
     await expect(cart.getByRole('button', { name: /Charge R/ })).toContainText('70,00');
     await expect(cart.getByRole('button', { name: 'Parked sales' })).toBeVisible();
@@ -177,6 +184,7 @@ test.describe('parked sales', () => {
       .getByRole('dialog', { name: 'Park this sale' })
       .getByRole('button', { name: 'Park sale' })
       .click();
+    await reopenCart(page, isMobile);
     await expect(cart.getByText('Cart is empty')).toBeVisible();
 
     // Start another sale, then look at what is parked.
@@ -191,7 +199,7 @@ test.describe('parked sales', () => {
     // A parked sale can be thrown away, after confirming.
     await list.getByRole('button', { name: /^Discard/ }).click();
     await page
-      .getByRole('dialog', { name: 'Discard this parked sale?' })
+      .getByRole('alertdialog', { name: 'Discard this parked sale?' })
       .getByRole('button', { name: 'Discard' })
       .click();
     await expect(list.getByText('Nothing parked')).toBeVisible();

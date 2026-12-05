@@ -40,6 +40,9 @@ export function createCartPanel({
   const rows = new Map();
 
   const branchLabel = h('p', { class: 'pos__branch text-muted' });
+  // A standing note about the sale (for example which exchange it belongs to). It sits
+  // inside the panel, so unlike a toast it never covers the buttons beneath it.
+  const banner = h('p', { class: 'pos__banner', role: 'status', hidden: true });
   const list = h('ul', { class: 'cart-lines', 'aria-label': 'Items in this sale' });
   const empty = createEmptyState({
     icon: 'shopping-cart',
@@ -286,6 +289,7 @@ export function createCartPanel({
       h('div', null, h('h2', { id: 'pos-cart-title' }, 'Current sale'), branchLabel),
       count,
     ),
+    banner,
     itemsRegion,
     h(
       'div',
@@ -315,6 +319,11 @@ export function createCartPanel({
     el,
     render,
     destroy: unsubscribe,
+    /** Shows (or, with null, removes) a standing note at the top of the sale. */
+    setBanner(/** @type {string | null} */ text) {
+      banner.textContent = text ?? '';
+      banner.hidden = !text;
+    },
     /** How many sales are set aside at this branch, shown on the Parked sales button. */
     setParkedCount(/** @type {number} */ parked) {
       parkedButton

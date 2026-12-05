@@ -6,7 +6,10 @@ import { branchIsVisible } from '../stock/stock.repository.js';
 import {
   loadBranchNames,
   loadBusinessTimezone,
+  loadCardRefundedCents,
   loadPersonNames,
+  loadRefundedQuantities,
+  loadRefundsForSales,
   loadReceiptHeader,
   loadSale,
   loadSaleItems,
@@ -39,6 +42,7 @@ function summarise(
   row: SaleRow,
   branches: Map<string, string>,
   people: Map<string, string>,
+  refundedCents = 0,
 ): SaleSummaryDto {
   return {
     id: row.id,
@@ -50,6 +54,7 @@ function summarise(
     totalCents: num(row.total_cents),
     amountDueCents: num(row.amount_due_cents),
     vatCents: num(row.vat_cents),
+    refundedCents,
   };
 }
 
@@ -83,12 +88,24 @@ export async function listSales(
     if (query.to) window.until = localDayEnd(query.to, timezone);
   }
   const { rows, total } = await loadSales(db.userDb, business.businessId, query, window);
-  const [branches, people] = await Promise.all([
+  const [branches, people, refunds] = await Promise.all([
     loadBranchNames(db.service, business.businessId, [...new Set(rows.map((r) => r.branch_id))]),
     loadPersonNames(db.userDb, [...new Set(rows.map((r) => r.cashier_user_id))]),
+    loadRefundsForSales(
+      db.userDb,
+      business.businessId,
+      rows.map((r) => r.id),
+    ),
   ]);
+  const refundedBySale = new Map<string, number>();
+  for (const refund of refunds) {
+    refundedBySale.set(
+      refund.sale_id,
+      (refundedBySale.get(refund.sale_id) ?? 0) + num(refund.total_cents),
+    );
+  }
   return {
-    items: rows.map((row) => summarise(row, branches, people)),
+    items: rows.map((row) => summarise(row, branches, people, refundedBySale.get(row.id) ?? 0)),
     total,
     page: query.page,
     pageSize: query.pageSize,
@@ -103,13 +120,24 @@ export async function getSale(
   const row = await loadSale(db.userDb, business.businessId, saleId);
   if (!row) throw new NotFoundError('Sale not found');
 
-  const [items, payments, branches, people, receipt] = await Promise.all([
+  const [items, payments, branches, people, receipt, refundRows] = await Promise.all([
     loadSaleItems(db.userDb, business.businessId, saleId),
     loadSalePayments(db.userDb, business.businessId, saleId),
     loadBranchNames(db.service, business.businessId, [row.branch_id]),
     loadPersonNames(db.userDb, [row.cashier_user_id]),
     loadReceiptHeader(db.service, business.businessId, row.branch_id),
+    loadRefundsForSales(db.userDb, business.businessId, [saleId]),
   ]);
+  const refundIds = refundRows.map((r) => r.id);
+  const [refundedQuantities, cardRefunded, refunderNames] = await Promise.all([
+    loadRefundedQuantities(db.userDb, business.businessId, refundIds),
+    loadCardRefundedCents(db.userDb, business.businessId, refundIds),
+    loadPersonNames(db.userDb, [...new Set(refundRows.map((r) => r.processed_by))]),
+  ]);
+  const cardPaid = payments
+    .filter((p) => p.method === 'card')
+    .reduce((sum, p) => sum + num(p.amount_cents), 0);
+  const refundedCents = refundRows.reduce((sum, r) => sum + num(r.total_cents), 0);
 
   // VAT grouped by rate, as a tax invoice shows it. Pure addition of the amounts
   // the database already stored: nothing is recalculated here.
@@ -130,8 +158,19 @@ export async function getSale(
   }
 
   return {
-    ...summarise(row, branches, people),
+    ...summarise(row, branches, people, refundedCents),
     receipt,
+    refunds: refundRows.map((r) => ({
+      id: r.id,
+      creditNumber: r.credit_number,
+      kind: r.kind,
+      createdAt: r.created_at,
+      totalCents: num(r.total_cents),
+      paidOutCents: num(r.paid_out_cents),
+      reason: r.reason,
+      processedByName: refunderNames.get(r.processed_by) ?? null,
+    })),
+    refundableCardCents: Math.max(0, cardPaid - cardRefunded),
     status: row.status,
     subtotalCents: num(row.subtotal_cents),
     discountCents: num(row.discount_cents),
@@ -154,6 +193,7 @@ export async function getSale(
       vatRateBps: item.vat_rate_bps,
       taxTreatment: item.tax_treatment,
       taxCategoryName: item.tax_category_name,
+      refundedQuantity: refundedQuantities.get(item.line_no) ?? 0,
     })),
     payments: payments.map((payment) => ({
       method: payment.method,

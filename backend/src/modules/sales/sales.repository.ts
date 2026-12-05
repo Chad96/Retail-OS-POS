@@ -158,6 +158,77 @@ export async function loadBranchNames(
   return new Map(((data ?? []) as Array<{ id: string; name: string }>).map((b) => [b.id, b.name]));
 }
 
+export interface RefundRow {
+  id: string;
+  sale_id: string;
+  credit_number: string;
+  kind: 'refund' | 'exchange';
+  total_cents: number | string;
+  paid_out_cents: number | string;
+  reason: string;
+  processed_by: string;
+  created_at: string;
+}
+
+/** The refunds made against these sales, oldest first (Row Level Security applies). */
+export async function loadRefundsForSales(
+  userDb: SupabaseClient,
+  businessId: string,
+  saleIds: string[],
+): Promise<RefundRow[]> {
+  if (saleIds.length === 0) return [];
+  const { data, error } = await userDb
+    .from('refunds')
+    .select(
+      'id, sale_id, credit_number, kind, total_cents, paid_out_cents, reason, processed_by, created_at',
+    )
+    .eq('business_id', businessId)
+    .in('sale_id', saleIds)
+    .order('created_at');
+  throwIfError(error);
+  return (data ?? []) as RefundRow[];
+}
+
+/** How much of each line (by line number) the given refunds took back. */
+export async function loadRefundedQuantities(
+  userDb: SupabaseClient,
+  businessId: string,
+  refundIds: string[],
+): Promise<Map<number, number>> {
+  const quantities = new Map<number, number>();
+  if (refundIds.length === 0) return quantities;
+  const { data, error } = await userDb
+    .from('refund_items')
+    .select('line_no, quantity')
+    .eq('business_id', businessId)
+    .in('refund_id', refundIds);
+  throwIfError(error);
+  for (const row of (data ?? []) as Array<{ line_no: number; quantity: number | string }>) {
+    quantities.set(row.line_no, (quantities.get(row.line_no) ?? 0) + Number(row.quantity));
+  }
+  return quantities;
+}
+
+/** Money already sent back to cards for these refunds. */
+export async function loadCardRefundedCents(
+  userDb: SupabaseClient,
+  businessId: string,
+  refundIds: string[],
+): Promise<number> {
+  if (refundIds.length === 0) return 0;
+  const { data, error } = await userDb
+    .from('refund_payments')
+    .select('amount_cents')
+    .eq('business_id', businessId)
+    .eq('method', 'card')
+    .in('refund_id', refundIds);
+  throwIfError(error);
+  return ((data ?? []) as Array<{ amount_cents: number | string }>).reduce(
+    (sum, row) => sum + Number(row.amount_cents),
+    0,
+  );
+}
+
 export async function loadBusinessTimezone(
   service: SupabaseClient,
   businessId: string,

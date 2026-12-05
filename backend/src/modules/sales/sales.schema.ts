@@ -7,7 +7,7 @@ import { z } from 'zod';
  * rejected, so a tampered request fails loudly instead of being half obeyed.
  */
 
-const quantity = z
+export const quantity = z
   .number()
   .finite()
   .gt(0)
@@ -134,6 +134,8 @@ export interface SaleSummaryDto {
   totalCents: number;
   amountDueCents: number;
   vatCents: number;
+  /** What has been refunded so far (VAT-inclusive cents); 0 when nothing has. */
+  refundedCents: number;
 }
 
 export interface SaleListDto {
@@ -158,6 +160,8 @@ export interface SaleItemDto {
   vatRateBps: number;
   taxTreatment: 'standard' | 'zero_rated' | 'exempt';
   taxCategoryName: string;
+  /** How much of this line has been refunded (so the refundable part is quantity minus this). */
+  refundedQuantity: number;
 }
 
 export interface SalePaymentDto {
@@ -188,8 +192,23 @@ export interface ReceiptHeaderDto {
   timezone: string;
 }
 
+/** A refund (credit note) against a sale, in brief. */
+export interface SaleRefundDto {
+  id: string;
+  creditNumber: string;
+  kind: 'refund' | 'exchange';
+  createdAt: string;
+  totalCents: number;
+  paidOutCents: number;
+  reason: string;
+  processedByName: string | null;
+}
+
 export interface SaleDetailDto extends SaleSummaryDto {
   receipt: ReceiptHeaderDto;
+  refunds: SaleRefundDto[];
+  /** Card money that can still go back to a card (paid by card, less card refunds so far). */
+  refundableCardCents: number;
   status: 'completed';
   subtotalCents: number;
   discountCents: number;

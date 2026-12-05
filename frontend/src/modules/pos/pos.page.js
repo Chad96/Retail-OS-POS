@@ -29,6 +29,20 @@ export default {
     const { workspace } = ctx.services;
     const canDiscount = workspace.can('sales.discount');
     const cart = createCartStore();
+    /**
+     * Set when the till was opened to ring up the replacement in an exchange: it is
+     * kept on the sale so the two records can be matched up.
+     * @type {string | null}
+     */
+    let exchangeNote = null;
+    const exchangeFor = ctx.query.get('exchange');
+    const exchangeInvoice = ctx.query.get('invoice');
+    if (exchangeFor && /^[A-Za-z0-9-]{1,30}$/.test(exchangeFor)) {
+      exchangeNote =
+        exchangeInvoice && /^[A-Za-z0-9-]{1,30}$/.test(exchangeInvoice)
+          ? `Exchange for ${exchangeInvoice} (credit note ${exchangeFor})`
+          : `Exchange (credit note ${exchangeFor})`;
+    }
     /** VAT rate in force for each VAT category, for the price preview. */
     const rates = new Map();
     let destroyed = false;
@@ -219,7 +233,10 @@ export default {
         await openPayDialog({
           cart,
           branch,
+          ...(exchangeNote ? { note: exchangeNote } : {}),
           onSold: (result) => {
+            exchangeNote = null;
+            cartPanel.setBanner(null);
             void openSaleCompleteDialog({
               result,
               onNewSale: () => {
@@ -324,6 +341,11 @@ export default {
 
     outlet.append(root);
     queueMicrotask(() => catalogue.focus());
+    if (exchangeNote) {
+      // A standing note inside the sale, not a toast: on a phone a toast can sit over the
+      // "View sale" bar and block it.
+      cartPanel.setBanner(`${exchangeNote}. Ring up the replacement items as a normal sale.`);
+    }
 
     return () => {
       destroyed = true;

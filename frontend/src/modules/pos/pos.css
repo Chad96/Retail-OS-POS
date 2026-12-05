@@ -571,3 +571,13 @@
   align-items: center;
   gap: var(--space-1);
 }
+
+/* A standing note about the sale, such as the exchange it belongs to. */
+.pos__banner {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-info-soft);
+  color: var(--color-info-soft-text);
+  font-size: var(--text-sm);
+}

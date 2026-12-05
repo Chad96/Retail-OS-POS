@@ -71,6 +71,53 @@ export function describeVatRate(
 const METHOD_LABEL = { cash: 'Cash', card: 'Card' };
 
 /**
+ * What a credit note says. A refund of a tax invoice is a credit note: it
+ * reduces the VAT on the invoice, so it carries its own number and refers back
+ * to the invoice it adjusts. Only arranges the server's stored amounts.
+ *
+ * @param {import('../../core/api/resources.js').RefundDetail} note
+ */
+export function buildCreditNote(note) {
+  const taxable = Boolean(note.receipt.vatNumber);
+  return {
+    title: taxable ? 'Credit note' : 'Refund receipt',
+    isExchange: note.kind === 'exchange',
+    business: note.receipt.businessName,
+    vatNumber: note.receipt.vatNumber,
+    address: note.receipt.branchAddress,
+    phone: note.receipt.branchPhone,
+    branch: note.branch.name,
+    creditNumber: note.creditNumber,
+    invoiceNumber: note.invoiceNumber,
+    when: formatReceiptTime(note.createdAt, note.receipt.timezone),
+    processedBy: note.processedByName,
+    reason: note.reason,
+    note: note.note,
+    lines: note.items.map((item) => ({
+      description: item.description,
+      detail: `${formatQuantity(item.quantity)} x ${formatMoney(item.unitPriceCents)}`,
+      returnedToStock: item.restocked,
+      total: formatMoney(-item.totalCents),
+    })),
+    total: formatMoney(-note.totalCents),
+    rounding: note.roundingCents !== 0 ? formatMoney(note.roundingCents) : null,
+    paidOut: formatMoney(note.paidOutCents),
+    vat: note.vatSummary.map((group) => ({
+      rate: describeVatRate(group.rateBps, group.treatment),
+      excluding: formatMoney(-group.exclusiveCents),
+      vat: formatMoney(-group.vatCents),
+      including: formatMoney(-group.inclusiveCents),
+    })),
+    vatTotal: formatMoney(-note.vatCents),
+    payments: note.payments.map((payment) => ({
+      label: METHOD_LABEL[payment.method],
+      amount: formatMoney(payment.amountCents),
+      reference: payment.method === 'card' && payment.reference ? payment.reference : null,
+    })),
+  };
+}
+
+/**
  * @param {import('../../core/api/resources.js').SaleDetail} sale
  */
 export function buildReceipt(sale) {

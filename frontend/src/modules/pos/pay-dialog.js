@@ -29,11 +29,12 @@ const newSaleReference = () => `sale_${crypto.randomUUID().replaceAll('-', '')}`
  * @param {{
  *   cart: ReturnType<typeof import('./cart-store.js').createCartStore>,
  *   branch: { id: string, name: string },
+ *   note?: string,
  *   onSold: (result: import('../../core/api/resources.js').SaleResult) => void,
- * }} options
+ * }} options  `note` is kept on the sale (an exchange says which credit note it replaces).
  * @returns {Promise<string>}
  */
-export function openPayDialog({ cart, branch, onSold }) {
+export function openPayDialog({ cart, branch, note, onSold }) {
   const formId = uniqueId('pay-form');
   const reference = newSaleReference();
   const priced = cart.priced();
@@ -249,6 +250,7 @@ export function openPayDialog({ cart, branch, onSold }) {
             idempotencyKey: reference,
             ...cart.toRequest(),
             payments,
+            ...(note ? { note } : {}),
           });
           modal.close('sold');
           onSold(result);
@@ -267,6 +269,7 @@ export function openPayDialog({ cart, branch, onSold }) {
       },
     },
     alertSlot,
+    note ? h('p', { class: 'text-muted' }, note) : null,
     h(
       'div',
       { class: 'pay-total' },

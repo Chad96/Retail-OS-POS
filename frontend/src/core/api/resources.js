@@ -770,3 +770,103 @@ export const createRefund = (saleId, body) =>
  * @returns {Promise<RefundDetail>}
  */
 export const getRefund = (refundId) => apiRequest(`/v1/refunds/${refundId}`, { business: true });
+
+// ---- Registers and shifts (Phase 5a) ---------------------------------------------
+
+/**
+ * @typedef {{
+ *   id: string, branchId: string, name: string, isActive: boolean, varianceLimitCents: number,
+ *   openShift: { id: string, openedByName: string | null, openedAt: string } | null,
+ * }} Register
+ * @typedef {{
+ *   id: string, register: { id: string, name: string }, branch: { id: string, name: string },
+ *   openedByName: string | null, openedAt: string, status: 'open' | 'closed',
+ *   openingFloatCents: number, closedByName: string | null, closedAt: string | null,
+ *   countedCents: number | null, expectedCents: number | null, varianceCents: number | null,
+ *   reviewRequired: boolean,
+ * }} Shift
+ * @typedef {{ items: Shift[], total: number, page: number, pageSize: number }} ShiftList
+ * @typedef {Shift & {
+ *   varianceReason: string | null, closingNote: string | null,
+ *   totals: {
+ *     saleCount: number, salesTotalCents: number, refundCount: number,
+ *     cashSalesCents: number | null, cardSalesCents: number | null,
+ *     refundsPaidOutCents: number | null, cashRefundsCents: number | null,
+ *     cardRefundsCents: number | null, expectedCashCents: number | null,
+ *   },
+ * }} ShiftDetail
+ * @typedef {{ required: boolean, shift: Shift | null }} CurrentShift
+ * @typedef {{
+ *   shiftId: string, countedCents: number, expectedCents: number, varianceCents: number,
+ *   reviewRequired: boolean, forced: boolean,
+ * }} CloseShiftResult
+ */
+
+/**
+ * The registers (tills) at a branch, with who has each one open.
+ *
+ * @param {string} branchId
+ * @returns {Promise<Register[]>}
+ */
+export const listRegisters = (branchId) =>
+  apiRequest(`/v1/registers?branchId=${encodeURIComponent(branchId)}`, { business: true });
+
+/** @param {{ branchId: string, name: string, varianceLimitCents?: number }} body @returns {Promise<Register>} */
+export const createRegister = (body) =>
+  apiRequest('/v1/registers', { method: 'POST', business: true, json: body });
+
+/**
+ * @param {string} registerId
+ * @param {{ name?: string, isActive?: boolean, varianceLimitCents?: number }} body
+ */
+export const updateRegister = (registerId, body) =>
+  apiRequest(`/v1/registers/${registerId}`, { method: 'PATCH', business: true, json: body });
+
+/**
+ * The caller's own open shift at a branch, and whether selling there needs one
+ * (it does when the branch has an active register).
+ *
+ * @param {string} branchId
+ * @returns {Promise<CurrentShift>}
+ */
+export const getCurrentShift = (branchId) =>
+  apiRequest(`/v1/shifts/current?branchId=${encodeURIComponent(branchId)}`, { business: true });
+
+/**
+ * Opens a register with the cash counted into the drawer. The shift is tied to
+ * the person by the server; nothing here names a shift or a person.
+ *
+ * @param {{ registerId: string, openingFloatCents: number }} body
+ * @returns {Promise<Shift>}
+ */
+export const openShift = (body) =>
+  apiRequest('/v1/shifts', { method: 'POST', business: true, json: body });
+
+/**
+ * Closes a shift with the cash counted. The server works out what SHOULD be there
+ * and the difference; a difference needs a reason.
+ *
+ * @param {string} shiftId
+ * @param {{ countedCents: number, reason?: string, note?: string }} body
+ * @returns {Promise<CloseShiftResult>}
+ */
+export const closeShift = (shiftId, body) =>
+  apiRequest(`/v1/shifts/${shiftId}/close`, { method: 'POST', business: true, json: body });
+
+/**
+ * A branch's shifts, newest first (a cashier sees only their own).
+ *
+ * @param {string} branchId
+ * @param {{ status?: 'open' | 'closed', page?: number, pageSize?: number }} [options]
+ * @returns {Promise<ShiftList>}
+ */
+export const listShifts = (branchId, options = {}) => {
+  const params = new URLSearchParams({ branchId });
+  for (const [name, value] of Object.entries(options)) {
+    if (value !== undefined && value !== '') params.set(name, String(value));
+  }
+  return apiRequest(`/v1/shifts?${params}`, { business: true });
+};
+
+/** @param {string} shiftId @returns {Promise<ShiftDetail>} */
+export const getShift = (shiftId) => apiRequest(`/v1/shifts/${shiftId}`, { business: true });

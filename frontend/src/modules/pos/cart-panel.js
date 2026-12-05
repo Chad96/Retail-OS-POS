@@ -21,6 +21,7 @@ import './pos.css';
  *   onClear: () => void,
  *   onPark: () => void,
  *   onShowParked: () => void,
+ *   onRegister: () => void,
  *   onLineDiscount: (item: import('./cart-store.js').CartItem, grossCents: number) => void,
  *   onSaleDiscount: (netCents: number) => void,
  * }} options
@@ -33,6 +34,7 @@ export function createCartPanel({
   onClear,
   onPark,
   onShowParked,
+  onRegister,
   onLineDiscount,
   onSaleDiscount,
 }) {
@@ -90,6 +92,15 @@ export function createCartPanel({
     icon: 'clock',
     onClick: onShowParked,
   });
+  // Only shown where the branch has a register, so selling needs an open shift.
+  const registerButton = createButton({
+    label: 'Register',
+    size: 'sm',
+    variant: 'ghost',
+    icon: 'wallet',
+    onClick: onRegister,
+  });
+  registerButton.hidden = true;
   const chargeButton = createButton({
     label: 'Charge R 0,00',
     variant: 'primary',
@@ -294,7 +305,15 @@ export function createCartPanel({
     h(
       'div',
       { class: 'pos__summary' },
-      h('div', { class: 'pos__tools' }, saleDiscountButton, parkButton, parkedButton, clearButton),
+      h(
+        'div',
+        { class: 'pos__tools' },
+        saleDiscountButton,
+        parkButton,
+        parkedButton,
+        registerButton,
+        clearButton,
+      ),
       h(
         'dl',
         { class: 'pos__totals' },
@@ -319,6 +338,14 @@ export function createCartPanel({
     el,
     render,
     destroy: unsubscribe,
+    /**
+     * Shows the register button where selling needs an open shift: it says which register
+     * is open, or that none is.
+     */
+    setRegister(/** @type {{ visible: boolean, label: string }} */ { visible, label }) {
+      registerButton.hidden = !visible;
+      registerButton.querySelector('.btn__label')?.replaceChildren(label);
+    },
     /** Shows (or, with null, removes) a standing note at the top of the sale. */
     setBanner(/** @type {string | null} */ text) {
       banner.textContent = text ?? '';

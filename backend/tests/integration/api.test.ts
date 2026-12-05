@@ -694,8 +694,10 @@ describe('HTTP API', () => {
         'business.view',
         'inventory.view',
         'products.view',
+        'registers.view',
         'sales.create',
         'sales.view',
+        'shifts.operate',
       ]);
       expect(res.json.map((r: any) => r.key).sort()).toEqual(['cashier', 'manager', 'owner']);
     });

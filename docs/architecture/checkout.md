@@ -1,6 +1,6 @@
 # Checkout (Phase 4a, 4b and 4c)
 
-What exists after slice 4b: the till screen, server-priced sales, discounts, cash and card payments, invoice numbers and the stock effect (4a); receipts, the sales history and parked sales (4b); refunds and exchanges (4c). Registers and shifts arrive in Phase 5, so a sale is recorded against a branch and a cashier but not yet against a cash drawer.
+What exists after slice 4b: the till screen, server-priced sales, discounts, cash and card payments, invoice numbers and the stock effect (4a); receipts, the sales history and parked sales (4b); refunds and exchanges (4c). Registers and shifts (Phase 5, see [registers.md](registers.md)) tie each sale to a cash drawer where a branch has one.
 
 ## The rule that matters most
 

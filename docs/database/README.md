@@ -82,6 +82,7 @@ erDiagram
 | `sales`, `sale_items`, `sale_payments` | Completed sales: immutable, with a snapshot of what was sold, its VAT and how it was paid | with `sales.view` for branches the user can access |
 | `sale_item_costs` | What each sold line cost, kept apart behind the cost permission | with `products.view_costs` |
 | `refunds`, `refund_items`, `refund_payments` | Refunds (credit notes) against completed sales: immutable, linked to the sale line they return, with the money paid back (card references included). Numbered `CN-000001`... in their own gap-free series | with `sales.view` for branches the user can access |
+| `registers`, `shifts` | Tills at a branch and the shifts worked on them: opening float, counted cash, expected cash and the difference, fixed at close. Sales and refunds carry a `shift_id` filled in by a trigger | registers: `registers.view`; shifts: your own, or all with `registers.manage` |
 | `parked_sales` | Baskets set aside at the till: items, quantities and discounts only, never prices. Disposable (not a sale); written only by the backend | with `sales.create` for branches the user can access |
 | `stocktakes`, `stocktake_lines` | Counts of a branch, with what was expected when each item was counted | with `inventory.view` for the branch |
 

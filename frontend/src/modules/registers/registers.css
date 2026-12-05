@@ -1,0 +1,64 @@
+/* Registers and shifts. */
+
+.registers-branch {
+  margin: 0 0 var(--space-3);
+}
+
+.registers-section {
+  margin: var(--space-6) 0 var(--space-3);
+  font-size: var(--text-lg);
+}
+
+.registers-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.registers-mine {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.registers-mine__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+}
+
+.registers-mine__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.register-status,
+.register-variance {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.shift-result {
+  text-align: center;
+}
+
+.shift-result__headline {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+}
+
+.shift-result .pay-summary {
+  text-align: start;
+}

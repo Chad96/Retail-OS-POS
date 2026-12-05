@@ -1,5 +1,11 @@
 import { h } from '../../core/dom/h.js';
-import { listParkedSales, listStock, listTaxCategories } from '../../core/api/resources.js';
+import {
+  getCurrentShift,
+  listParkedSales,
+  listRegisters,
+  listStock,
+  listTaxCategories,
+} from '../../core/api/resources.js';
 import { formatMoney } from '../../core/format/money.js';
 import { createButton } from '../../components/button/button.js';
 import { confirmDialog } from '../../components/overlay/confirm.js';
@@ -8,6 +14,8 @@ import { createCartPanel } from './cart-panel.js';
 import { createCartStore } from './cart-store.js';
 import { createCatalogue } from './catalogue.js';
 import { openDiscountDialog } from './discount-dialog.js';
+import { openCloseShiftDialog } from '../registers/close-shift-dialog.js';
+import { openOpenShiftDialog } from '../registers/open-shift-dialog.js';
 import { openParkDialog, openParkedSalesDialog } from './parked-dialog.js';
 import { openPayDialog, openSaleCompleteDialog } from './pay-dialog.js';
 import './pos.css';
@@ -72,6 +80,64 @@ export default {
       } catch {
         // Availability is a courtesy; selling never depends on it.
       }
+    }
+
+    /**
+     * Whether selling at this branch needs an open register, and the person's own open
+     * shift. The server enforces it; this only helps the person get there.
+     * @type {{ required: boolean, shift: import('../../core/api/resources.js').Shift | null }}
+     */
+    let shiftState = { required: false, shift: null };
+    let promptedFor = '';
+
+    function syncRegister() {
+      const label = shiftState.shift ? shiftState.shift.register.name : 'Open register';
+      cartPanel.setRegister({ visible: shiftState.required, label });
+      cartPanel.render();
+    }
+
+    async function refreshShift() {
+      const branch = activeBranch();
+      if (!branch) return;
+      try {
+        const state = await getCurrentShift(branch.id);
+        if (destroyed || branch.id !== activeBranch()?.id) return;
+        shiftState = state;
+        syncRegister();
+        // A branch with registers needs one open: offer it once as the till loads.
+        if (state.required && !state.shift && promptedFor !== branch.id) {
+          promptedFor = branch.id;
+          void promptOpenRegister();
+        }
+      } catch {
+        // Not knowing is fine: the server still refuses a sale that needs a shift.
+      }
+    }
+
+    /** Asks which register to open. Resolves true once one is open. */
+    async function promptOpenRegister() {
+      const branch = activeBranch();
+      if (!branch) return false;
+      let registers;
+      try {
+        registers = await listRegisters(branch.id);
+      } catch {
+        toast.error('Could not load the registers', {
+          message: 'Check your connection and try again.',
+        });
+        return false;
+      }
+      return new Promise((resolve) => {
+        void openOpenShiftDialog({
+          branch,
+          registers,
+          onOpened: (shift) => {
+            shiftState = { required: true, shift };
+            syncRegister();
+            resolve(true);
+          },
+        }).then(() => resolve(false));
+      });
     }
 
     /** The sales set aside at this branch, for the "Parked sales" button. */
@@ -153,7 +219,10 @@ export default {
     const cartPanel = createCartPanel({
       cart,
       canDiscount,
-      branchName: () => activeBranch()?.name ?? '',
+      branchName: () => {
+        const name = activeBranch()?.name ?? '';
+        return shiftState.shift && name ? `${name} - ${shiftState.shift.register.name}` : name;
+      },
       onCharge: () => void charge(),
       onPark: () => {
         const branch = activeBranch();
@@ -166,6 +235,20 @@ export default {
             root.classList.remove('pos--cart-open');
             void refreshParkedCount();
             catalogue.focus();
+          },
+        });
+      },
+      onRegister: () => {
+        const shift = shiftState.shift;
+        if (!shift) {
+          void promptOpenRegister();
+          return;
+        }
+        void openCloseShiftDialog({
+          shift,
+          onClosed: () => {
+            shiftState = { required: shiftState.required, shift: null };
+            syncRegister();
           },
         });
       },
@@ -228,6 +311,8 @@ export default {
         });
         return;
       }
+      // Where the branch has a register, a sale needs an open shift (the server insists).
+      if (shiftState.required && !shiftState.shift && !(await promptOpenRegister())) return;
       busy = true;
       try {
         await openPayDialog({
@@ -329,9 +414,13 @@ export default {
       if (next === shownBranchId) return;
       shownBranchId = next;
       cartPanel.setParkedCount(0);
+      shiftState = { required: false, shift: null };
+      syncRegister();
       void refreshParkedCount();
+      void refreshShift();
     });
     void refreshParkedCount();
+    void refreshShift();
 
     // Leaving with items in the basket would lose them: say so.
     const onBeforeUnload = (/** @type {BeforeUnloadEvent} */ event) => {

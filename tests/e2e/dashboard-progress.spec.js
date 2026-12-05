@@ -19,14 +19,13 @@ test.describe('the dashboard build progress', () => {
     await expect(checkout).toContainText('Complete');
     const registers = panel.getByRole('listitem').filter({ hasText: 'Registers & cash' });
     await expect(registers).toContainText('Complete');
-    // Purchasing is next, and not claimed as started.
+    // Purchasing is under way: suppliers and orders are built, receiving goods is not.
     const purchasing = panel.getByRole('listitem').filter({ hasText: 'Purchasing' });
-    await expect(purchasing).toContainText('Up next');
-    await expect(purchasing).not.toContainText('In progress');
+    await expect(purchasing).toContainText('In progress');
+    await expect(purchasing).toContainText('receiving goods is next');
 
     // Later phases are not claimed.
     const reports = panel.getByRole('listitem').filter({ hasText: 'Reports' });
-    await expect(reports).not.toContainText('Up next');
     await expect(reports).not.toContainText('In progress');
 
     // The "Today" panel no longer says checkout is not live, and prints no stray "null".

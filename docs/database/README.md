@@ -84,6 +84,8 @@ erDiagram
 | `refunds`, `refund_items`, `refund_payments` | Refunds (credit notes) against completed sales: immutable, linked to the sale line they return, with the money paid back (card references included). Numbered `CN-000001`... in their own gap-free series | with `sales.view` for branches the user can access |
 | `registers`, `shifts` | Tills at a branch and the shifts worked on them: opening float, counted cash, expected cash and the difference, fixed at close. Sales and refunds carry a `shift_id` filled in by a trigger | registers: `registers.view`; shifts: your own, or all with `registers.manage` |
 | `cash_movements` | Cash in, cash out and payouts against a shift, each with a reason and who recorded and approved it. Append-only | visible with the shift (your own, or all with `registers.manage`) |
+| `suppliers`, `purchasing_settings` | Businesses you buy from (archived, never deleted), and the one-row-per-business approval limit for purchase orders | with `purchases.view` (owner and manager only: it includes seeing costs) |
+| `purchase_orders`, `purchase_order_lines` | What the business means to buy: draft, submitted, approved or cancelled; costs in cents excluding VAT. Fixed by triggers once submitted; never deleted. Numbered `PO-000001`... on submission | with `purchases.view` for branches the user can access |
 | `parked_sales` | Baskets set aside at the till: items, quantities and discounts only, never prices. Disposable (not a sale); written only by the backend | with `sales.create` for branches the user can access |
 | `stocktakes`, `stocktake_lines` | Counts of a branch, with what was expected when each item was counted | with `inventory.view` for the branch |
 

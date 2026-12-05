@@ -17,13 +17,16 @@ describe('the dashboard build roadmap', () => {
     }
   });
 
-  it('shows checkout and registers as built, and purchasing as the next phase', () => {
-    // Phases 0-5 are complete; phase 6 (purchasing) is next and not started.
+  it('shows checkout and registers as built, and purchasing as the phase in progress', () => {
+    // Phases 0-5 are complete; phase 6 (purchasing) is under way: suppliers and orders
+    // are built, receiving goods is not.
     expect(CURRENT_PHASE).toBe(6);
     expect(ROADMAP.find((i) => i.phase === 4)?.detail).toMatch(/refunds/);
     expect(ROADMAP.find((i) => i.phase === 5)?.detail).toMatch(/shifts/);
     expect(ROADMAP.find((i) => i.phase === 5)?.badge).toBeUndefined();
-    expect(ROADMAP.find((i) => i.phase === CURRENT_PHASE)?.badge).toBe('Up next');
+    expect(ROADMAP.find((i) => i.phase === CURRENT_PHASE)?.detail).toMatch(
+      /receiving goods is next/,
+    );
   });
 
   it('only describes later phases as upcoming: nothing after the current phase claims to be built', () => {

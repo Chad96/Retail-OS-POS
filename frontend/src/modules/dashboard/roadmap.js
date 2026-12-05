@@ -29,8 +29,7 @@ export const ROADMAP = [
   {
     phase: 6,
     title: 'Purchasing',
-    detail: 'Suppliers, purchase orders, receiving',
-    badge: 'Up next',
+    detail: 'Suppliers and purchase orders done; receiving goods is next',
   },
   { phase: 7, title: 'Customers & loyalty', detail: 'Profiles, history, rewards' },
   { phase: 8, title: 'Reports', detail: 'Sales, profit, stock and VAT reporting' },

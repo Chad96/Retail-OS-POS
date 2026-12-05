@@ -116,18 +116,9 @@ const productionRoutes = [
     name: 'sales',
     title: 'Sales',
     layout: 'app',
+    permission: 'sales.view',
     nav: { section: 'Sell', icon: 'receipt' },
-    load: comingSoon({
-      title: 'Sales',
-      icon: 'receipt',
-      phase: 4,
-      summary: 'Transaction history, receipts, refunds and exchanges.',
-      capabilities: [
-        'Searchable history of completed sales',
-        'Receipt reprints for 58mm and 80mm printers',
-        'Refunds and exchanges with full audit trail',
-      ],
-    }),
+    load: () => import('../modules/sales/sales.page.js'),
   },
   {
     path: '/customers',

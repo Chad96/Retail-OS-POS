@@ -19,6 +19,8 @@ import './pos.css';
  *   branchName: () => string,
  *   onCharge: () => void,
  *   onClear: () => void,
+ *   onPark: () => void,
+ *   onShowParked: () => void,
  *   onLineDiscount: (item: import('./cart-store.js').CartItem, grossCents: number) => void,
  *   onSaleDiscount: (netCents: number) => void,
  * }} options
@@ -29,6 +31,8 @@ export function createCartPanel({
   branchName,
   onCharge,
   onClear,
+  onPark,
+  onShowParked,
   onLineDiscount,
   onSaleDiscount,
 }) {
@@ -68,6 +72,20 @@ export function createCartPanel({
     size: 'sm',
     variant: 'ghost',
     onClick: onClear,
+  });
+  const parkButton = createButton({
+    label: 'Park sale',
+    size: 'sm',
+    variant: 'ghost',
+    icon: 'pause',
+    onClick: onPark,
+  });
+  const parkedButton = createButton({
+    label: 'Parked sales',
+    size: 'sm',
+    variant: 'ghost',
+    icon: 'clock',
+    onClick: onShowParked,
   });
   const chargeButton = createButton({
     label: 'Charge R 0,00',
@@ -245,6 +263,7 @@ export function createCartPanel({
       ?.replaceChildren(`Charge ${formatMoney(priced.totalCents)}`);
     setButtonDisabled(chargeButton, lineCount === 0);
     setButtonDisabled(clearButton, lineCount === 0);
+    setButtonDisabled(parkButton, lineCount === 0);
     if (saleDiscountButton) {
       setButtonDisabled(saleDiscountButton, lineCount === 0);
       saleDiscountButton
@@ -271,7 +290,7 @@ export function createCartPanel({
     h(
       'div',
       { class: 'pos__summary' },
-      h('div', { class: 'pos__tools' }, saleDiscountButton, clearButton),
+      h('div', { class: 'pos__tools' }, saleDiscountButton, parkButton, parkedButton, clearButton),
       h(
         'dl',
         { class: 'pos__totals' },
@@ -296,6 +315,12 @@ export function createCartPanel({
     el,
     render,
     destroy: unsubscribe,
+    /** How many sales are set aside at this branch, shown on the Parked sales button. */
+    setParkedCount(/** @type {number} */ parked) {
+      parkedButton
+        .querySelector('.btn__label')
+        ?.replaceChildren(parked > 0 ? `Parked sales (${parked})` : 'Parked sales');
+    },
     /** Plain-text summary for the small-screen "view cart" bar. */
     summary: () => {
       const priced = cart.priced();

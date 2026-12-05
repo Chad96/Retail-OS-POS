@@ -223,3 +223,68 @@ describe('the amount a whole-sale discount comes off', () => {
     expect(cart.priced().totalCents).toBe(2800);
   });
 });
+
+describe('taking a parked sale back', () => {
+  it('replaces the basket with the parked items, at the prices the server just read', () => {
+    const cart = createCartStore();
+    cart.add(biltong); // whatever was there is replaced
+    cart.restore({
+      lines: [
+        { product: { ...tea, unitPriceCents: 5500 }, quantity: 2 },
+        { product: meal, quantity: 1 },
+      ],
+    });
+    expect(cart.size).toBe(2);
+    expect(cart.lines.map((l) => l.variantId)).toEqual(['v-tea', 'v-meal']);
+    // 2 x R55.00 + R69.99, the NEW tea price, not the one it had when parked.
+    expect(cart.priced().totalCents).toBe(2 * 5500 + 6999);
+  });
+
+  it('brings back line and whole-sale discounts', () => {
+    const cart = createCartStore();
+    cart.restore({
+      lines: [
+        { product: tea, quantity: 1, discount: { type: 'percent', value: 10 } },
+        { product: meal, quantity: 1 },
+      ],
+      discount: { type: 'amount', value: 500, reason: 'Regular' },
+    });
+    expect(cart.lines[0]?.discount).toEqual({ type: 'percent', value: 10 });
+    expect(cart.saleDiscount).toEqual({ type: 'amount', value: 500, reason: 'Regular' });
+    expect(cart.toRequest()).toMatchObject({
+      items: [
+        { variantId: 'v-tea', quantity: 1, discount: { type: 'percent', value: 10 } },
+        { variantId: 'v-meal', quantity: 1 },
+      ],
+      discount: { type: 'amount', value: 500, reason: 'Regular' },
+    });
+  });
+
+  it('drops a discount that no longer fits the new price, and says so', () => {
+    const cart = createCartStore();
+    // R60 off an item that now costs R20: the discount cannot stand.
+    cart.restore({
+      lines: [
+        {
+          product: { ...tea, unitPriceCents: 2000 },
+          quantity: 1,
+          discount: { type: 'amount', value: 6000 },
+        },
+      ],
+    });
+    expect(cart.lines[0]?.discount).toBeNull();
+    expect(cart.takeNotice()).toMatch(/discount on Rooibos tea was removed/);
+    expect(cart.priced().totalCents).toBe(2000);
+  });
+
+  it('tells listeners once and never carries stock counts across', () => {
+    const cart = createCartStore();
+    cart.add(tea);
+    cart.setAvailable('v-tea', 3);
+    const listener = vi.fn();
+    cart.subscribe(listener);
+    cart.restore({ lines: [{ product: tea, quantity: 1 }] });
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(cart.lines[0]?.available).toBeNull();
+  });
+});

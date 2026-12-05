@@ -528,3 +528,46 @@
     padding: var(--space-4);
   }
 }
+
+/* ---- Parked sales ------------------------------------------------------------ */
+.parked-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parked-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.parked-row__info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.parked-row__summary {
+  overflow-wrap: anywhere;
+}
+
+.parked-row__meta {
+  font-size: var(--text-sm);
+}
+
+.parked-row__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}

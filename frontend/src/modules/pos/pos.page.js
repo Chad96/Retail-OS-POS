@@ -1,5 +1,5 @@
 import { h } from '../../core/dom/h.js';
-import { listStock, listTaxCategories } from '../../core/api/resources.js';
+import { listParkedSales, listStock, listTaxCategories } from '../../core/api/resources.js';
 import { formatMoney } from '../../core/format/money.js';
 import { createButton } from '../../components/button/button.js';
 import { confirmDialog } from '../../components/overlay/confirm.js';
@@ -8,6 +8,7 @@ import { createCartPanel } from './cart-panel.js';
 import { createCartStore } from './cart-store.js';
 import { createCatalogue } from './catalogue.js';
 import { openDiscountDialog } from './discount-dialog.js';
+import { openParkDialog, openParkedSalesDialog } from './parked-dialog.js';
 import { openPayDialog, openSaleCompleteDialog } from './pay-dialog.js';
 import './pos.css';
 
@@ -59,6 +60,74 @@ export default {
       }
     }
 
+    /** The sales set aside at this branch, for the "Parked sales" button. */
+    async function refreshParkedCount() {
+      const branch = activeBranch();
+      if (!branch) return;
+      try {
+        const { items } = await listParkedSales(branch.id);
+        if (!destroyed) cartPanel.setParkedCount(items.length);
+      } catch {
+        // The count is a courtesy; the list itself reports a failure when opened.
+      }
+    }
+
+    /**
+     * Puts a parked sale back in the basket, at today's prices. Items that can no
+     * longer be sold are left out, and the cashier is told which sale it was.
+     *
+     * @param {import('../../core/api/resources.js').ResumedSale} sale
+     * @param {import('../../core/api/resources.js').ParkedSale} parked
+     */
+    function resumeIntoCart(sale, parked) {
+      const lines = sale.lines.filter((line) => line.product !== null);
+      const left = sale.lines.length - lines.length;
+      /** @type {import('./cart-store.js').CartProduct[]} */
+      const products = [];
+      cart.restore({
+        lines: lines.map((line) => {
+          const product = /** @type {NonNullable<typeof line.product>} */ (line.product);
+          const cartProduct = {
+            variantId: line.variantId,
+            productId: product.productId,
+            name: product.name,
+            sku: product.sku,
+            unit: product.unit,
+            unitPriceCents: product.unitPriceCents,
+            rateBps: product.rateBps,
+            tracksStock: product.tracksStock,
+            imageUrl: product.imageUrl,
+          };
+          products.push(cartProduct);
+          return {
+            product: cartProduct,
+            quantity: line.quantity,
+            discount: canDiscount ? (line.discount ?? null) : null,
+          };
+        }),
+        discount: canDiscount ? (sale.discount ?? null) : null,
+      });
+      products.forEach((product) => void loadAvailability(product));
+      void refreshParkedCount();
+
+      const hadDiscount = Boolean(sale.discount) || sale.lines.some((line) => line.discount);
+      if (left > 0) {
+        toast.warning(`${left} ${left === 1 ? 'item' : 'items'} could not be picked up`, {
+          message: `They can no longer be sold. The sale was: ${parked.summary}`,
+          duration: 12000,
+        });
+      }
+      if (hadDiscount && !canDiscount) {
+        toast.info('Discounts were not kept', {
+          message: 'Only owners and managers can give discounts.',
+        });
+      }
+      toast.info('Parked sale picked up', {
+        message: 'Prices and VAT are as they are today.',
+      });
+      catalogue.focus();
+    }
+
     const catalogue = createCatalogue({
       rates,
       onAdd: (product) => {
@@ -72,6 +141,38 @@ export default {
       canDiscount,
       branchName: () => activeBranch()?.name ?? '',
       onCharge: () => void charge(),
+      onPark: () => {
+        const branch = activeBranch();
+        if (!branch || cart.size === 0) return;
+        void openParkDialog({
+          cart,
+          branch,
+          onParked: () => {
+            cart.clear();
+            root.classList.remove('pos--cart-open');
+            void refreshParkedCount();
+            catalogue.focus();
+          },
+        });
+      },
+      onShowParked: () => {
+        const branch = activeBranch();
+        if (!branch) {
+          toast.error('Choose a branch first', {
+            message: 'Parked sales belong to a branch. Pick one in the top bar.',
+          });
+          return;
+        }
+        void openParkedSalesDialog({
+          branch,
+          basketIsEmpty: () => cart.size === 0,
+          onResume: (sale, parked) => {
+            root.classList.remove('pos--cart-open');
+            resumeIntoCart(sale, parked);
+          },
+          onChanged: (count) => cartPanel.setParkedCount(count),
+        });
+      },
       onClear: async () => {
         const confirmed = await confirmDialog({
           title: 'Clear this sale?',
@@ -204,6 +305,17 @@ export default {
     };
     document.addEventListener('keydown', onKeydown);
 
+    // The parked count follows the branch chosen in the top bar.
+    let shownBranchId = workspace.getState().activeBranchId;
+    const unsubscribeBranch = workspace.subscribe(() => {
+      const next = workspace.getState().activeBranchId;
+      if (next === shownBranchId) return;
+      shownBranchId = next;
+      cartPanel.setParkedCount(0);
+      void refreshParkedCount();
+    });
+    void refreshParkedCount();
+
     // Leaving with items in the basket would lose them: say so.
     const onBeforeUnload = (/** @type {BeforeUnloadEvent} */ event) => {
       if (cart.size > 0) event.preventDefault();
@@ -218,6 +330,7 @@ export default {
       document.removeEventListener('keydown', onKeydown);
       window.removeEventListener('beforeunload', onBeforeUnload);
       unsubscribeBar();
+      unsubscribeBranch();
       cartPanel.destroy();
       catalogue.destroy();
     };

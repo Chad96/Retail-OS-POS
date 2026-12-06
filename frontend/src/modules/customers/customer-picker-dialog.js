@@ -17,7 +17,7 @@ const SEARCH_DELAY_MS = 250;
  *
  * @param {{
  *   canCreate: boolean,
- *   onPick: (customer: { id: string, name: string }) => void,
+ *   onPick: (customer: { id: string, name: string, loyaltyEnrolled: boolean, loyaltyPoints: number }) => void,
  *   onClear?: () => void,
  * }} options
  * @returns {Promise<string>}
@@ -38,9 +38,14 @@ export function openCustomerPickerDialog({ canCreate, onPick, onClear }) {
   const results = h('ul', { class: 'picker-results', 'aria-label': 'Matching customers' });
   const status = h('p', { class: 'text-muted', role: 'status' });
 
-  /** @param {{ id: string, name: string }} customer */
+  /** @param {{ id: string, name: string, loyaltyEnrolled: boolean, loyaltyPoints: number }} customer */
   const choose = (customer) => {
-    onPick({ id: customer.id, name: customer.name });
+    onPick({
+      id: customer.id,
+      name: customer.name,
+      loyaltyEnrolled: customer.loyaltyEnrolled,
+      loyaltyPoints: customer.loyaltyPoints,
+    });
     modal.close('picked');
   };
 

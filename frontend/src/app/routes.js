@@ -130,6 +130,14 @@ const productionRoutes = [
     load: () => import('../modules/customers/customers.page.js'),
   },
   {
+    path: '/customers/loyalty',
+    name: 'loyalty',
+    title: 'Loyalty programme',
+    layout: 'app',
+    permission: 'loyalty.manage',
+    load: () => import('../modules/customers/loyalty.page.js'),
+  },
+  {
     path: '/customers/:customerId',
     name: 'customer',
     title: 'Customer',

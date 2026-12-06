@@ -179,6 +179,14 @@ export function buildReceipt(sale) {
     when: formatReceiptTime(sale.createdAt, sale.receipt.timezone),
     cashier: sale.cashierName,
     customer: sale.customer ? sale.customer.name : null,
+    loyalty: sale.loyalty
+      ? {
+          earned: sale.loyalty.earned,
+          redeemed: sale.loyalty.redeemed,
+          rewardName: sale.loyalty.rewardName,
+          balance: sale.loyalty.balance,
+        }
+      : null,
     lines,
     totals,
     vat,

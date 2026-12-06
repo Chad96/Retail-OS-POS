@@ -301,6 +301,7 @@ interface RawSaleResult {
   changeCents: number | string;
   negativeStock?: Array<{ variantId: string; description: string; quantityAfter: number | string }>;
   replayed?: boolean;
+  loyalty?: { earned: number; redeemed: number; balance: number };
 }
 
 export async function rpcCreateSale(
@@ -319,6 +320,7 @@ export async function rpcCreateSale(
     p_payments: body.payments,
     p_note: body.note ?? null,
     p_customer_id: body.customerId ?? null,
+    p_reward_id: body.rewardId ?? null,
   });
   throwIfError(error);
   const r = data as RawSaleResult;
@@ -336,6 +338,13 @@ export async function rpcCreateSale(
       quantityAfter: Number(n.quantityAfter),
     })),
     replayed: Boolean(r.replayed),
+    loyalty: r.loyalty
+      ? {
+          earned: Number(r.loyalty.earned),
+          redeemed: Number(r.loyalty.redeemed),
+          balance: Number(r.loyalty.balance),
+        }
+      : null,
   };
 }
 
@@ -344,7 +353,7 @@ export async function loadSaleCustomer(
   service: SupabaseClient,
   businessId: string,
   saleId: string,
-): Promise<{ id: string; name: string; anonymised: boolean } | null> {
+): Promise<{ id: string; name: string; anonymised: boolean; loyaltyPoints: number | null } | null> {
   const link = await service
     .from('sale_customers')
     .select('customer_id')
@@ -356,12 +365,23 @@ export async function loadSaleCustomer(
   const customerId = (link.data as { customer_id: string }).customer_id;
   const { data, error } = await service
     .from('customers')
-    .select('id, name, anonymised_at')
+    .select('id, name, anonymised_at, loyalty_enrolled_at, loyalty_points')
     .eq('business_id', businessId)
     .eq('id', customerId)
     .maybeSingle();
   throwIfError(error);
   if (!data) return null;
-  const c = data as { id: string; name: string; anonymised_at: string | null };
-  return { id: c.id, name: c.name, anonymised: c.anonymised_at !== null };
+  const c = data as {
+    id: string;
+    name: string;
+    anonymised_at: string | null;
+    loyalty_enrolled_at: string | null;
+    loyalty_points: number;
+  };
+  return {
+    id: c.id,
+    name: c.name,
+    anonymised: c.anonymised_at !== null,
+    loyaltyPoints: c.loyalty_enrolled_at ? c.loyalty_points : null,
+  };
 }

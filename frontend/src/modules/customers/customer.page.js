@@ -2,6 +2,7 @@ import { h, replaceChildren } from '../../core/dom/h.js';
 import {
   anonymiseCustomer,
   getCustomer,
+  getLoyalty,
   getCustomerPurchases,
   updateCustomer,
 } from '../../core/api/resources.js';
@@ -18,6 +19,7 @@ import { confirmDialog } from '../../components/overlay/confirm.js';
 import { toast } from '../../components/toast/toast.js';
 import '../purchases/purchases.css'; // the shared panel and facts styles
 import { openCustomerDialog } from './customer-dialog.js';
+import { createLoyaltyPanel } from './loyalty-panel.js';
 
 const when = new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -48,9 +50,12 @@ export default {
     async function load() {
       replaceChildren(page, backButton, createLoadingRegion({ lines: 5, label: 'Loading' }));
       try {
-        const customer = await getCustomer(customerId);
+        const [customer, loyalty] = await Promise.all([
+          getCustomer(customerId),
+          workspace.can('loyalty.view') ? getLoyalty().catch(() => null) : Promise.resolve(null),
+        ]);
         if (destroyed) return;
-        draw(customer);
+        draw(customer, loyalty?.enabled ?? false);
       } catch (error) {
         if (destroyed) return;
         const missing = error instanceof Error && 'status' in error && error.status === 404;
@@ -75,8 +80,11 @@ export default {
     const fact = (label, value) =>
       h('div', { class: 'po-fact' }, h('dt', null, label), h('dd', null, value));
 
-    /** @param {import('../../core/api/resources.js').CustomerDetail} customer */
-    function draw(customer) {
+    /**
+     * @param {import('../../core/api/resources.js').CustomerDetail} customer
+     * @param {boolean} [loyaltyEnabled]
+     */
+    function draw(customer, loyaltyEnabled = false) {
       const alertSlot = h('div', { 'aria-live': 'polite' });
       const frozen = customer.anonymised;
 
@@ -209,6 +217,15 @@ export default {
               ),
             )
           : null,
+        createLoyaltyPanel({
+          customer,
+          enabled: loyaltyEnabled,
+          canJoin: workspace.can('customers.create'),
+          canManage,
+          canAdjust: workspace.can('loyalty.manage'),
+          onChanged: () => void load(),
+          isDestroyed: () => destroyed,
+        }),
         canManage ? purchasesPanel(customer) : null,
       );
     }

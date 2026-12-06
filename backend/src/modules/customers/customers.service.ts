@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { BusinessContext } from '../../core/auth/auth.types.js';
 import { recordAudit } from '../../core/audit/audit.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../core/errors/app-error.js';
+import { rpcCustomerLoyalty } from '../loyalty/loyalty.repository.js';
 import { loadBranchNames } from '../sales/sales.repository.js';
 import {
   anonymiseCustomer,
@@ -40,6 +41,8 @@ function toDto(row: CustomerRow): CustomerDto {
     phone: row.phone,
     isActive: row.is_active,
     anonymised: row.anonymised_at !== null,
+    loyaltyEnrolled: row.loyalty_enrolled_at !== null,
+    loyaltyPoints: row.loyalty_points,
     createdAt: row.created_at,
   };
 }
@@ -148,6 +151,16 @@ export async function anonymise(
   const current = await loadCustomer(db.userDb, business.businessId, customerId);
   if (!current) throw new NotFoundError('Customer not found');
   if (current.anonymised_at) throw new ConflictError('This customer has already been anonymised');
+  // Anyone in the loyalty programme leaves it first, so their points are forfeited in the ledger.
+  if (current.loyalty_enrolled_at) {
+    await rpcCustomerLoyalty(
+      db.service,
+      'leave_loyalty',
+      actorUserId,
+      business.businessId,
+      customerId,
+    );
+  }
   await anonymiseCustomer(db.service, business.businessId, customerId);
   await recordAudit(db.service, {
     businessId: business.businessId,

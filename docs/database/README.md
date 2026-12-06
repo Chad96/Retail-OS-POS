@@ -90,6 +90,8 @@ erDiagram
 | `variant_cost_history` | Every change to a product's cost price, with source (first cost, edited, delivery), who and which note. Append-only | with `products.view_costs` |
 | `customers`, `customer_details` | Optional customer profiles. Name, phone and marketing consent are visible to anyone who sells; email, VAT number, address and notes sit in a separate table for `customers.manage` only. Archived or anonymised, never deleted; an anonymised customer is frozen by a trigger | `customers`: `customers.view`; `customer_details`: `customers.manage` |
 | `sale_customers` | Which customer a sale was for. Insert-only, written with the sale | `customers.manage` |
+| `loyalty_settings`, `loyalty_rewards` | Whether a business's loyalty programme is on and its points per R1; the rewards (points for a fixed amount off a sale) | with `loyalty.view` |
+| `loyalty_ledger` | Every change to a customer's points (earn, redeem, refund, adjustment). Append-only; the running total is `customers.loyalty_points`, kept by the same functions | with `loyalty.manage` |
 | `parked_sales` | Baskets set aside at the till: items, quantities and discounts only, never prices. Disposable (not a sale); written only by the backend | with `sales.create` for branches the user can access |
 | `stocktakes`, `stocktake_lines` | Counts of a branch, with what was expected when each item was counted | with `inventory.view` for the branch |
 

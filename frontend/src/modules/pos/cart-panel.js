@@ -24,6 +24,10 @@ import './pos.css';
  *   onRegister: () => void,
  *   canPickCustomer?: boolean,
  *   onCustomer?: () => void,
+ *   loyalty?: () => import('../../core/api/resources.js').Loyalty | null,
+ *   canJoinLoyalty?: boolean,
+ *   onJoinLoyalty?: () => void,
+ *   onRedeem?: () => void,
  *   onLineDiscount: (item: import('./cart-store.js').CartItem, grossCents: number) => void,
  *   onSaleDiscount: (netCents: number) => void,
  * }} options
@@ -39,6 +43,10 @@ export function createCartPanel({
   onRegister,
   canPickCustomer = false,
   onCustomer = () => {},
+  loyalty = () => null,
+  canJoinLoyalty = false,
+  onJoinLoyalty = () => {},
+  onRedeem = () => {},
   onLineDiscount,
   onSaleDiscount,
 }) {
@@ -59,7 +67,16 @@ export function createCartPanel({
     icon: 'user-plus',
     onClick: onCustomer,
   });
-  const customerRow = h('div', { class: 'pos__customer' }, customerName, customerButton);
+  const loyaltyText = h('span', { class: 'pos__loyalty-text' });
+  const loyaltyActions = h('span', { class: 'pos__loyalty-actions' });
+  const loyaltyRow = h('div', { class: 'pos__customer pos__loyalty' }, loyaltyText, loyaltyActions);
+  loyaltyRow.hidden = true;
+  const customerRow = h(
+    'div',
+    { class: 'pos__customer-wrap' },
+    h('div', { class: 'pos__customer' }, customerName, customerButton),
+    loyaltyRow,
+  );
   customerRow.hidden = !canPickCustomer;
   const renderCustomer = () => {
     const selected = cart.customer;
@@ -67,6 +84,39 @@ export function createCartPanel({
     customerButton
       .querySelector('.btn__label')
       ?.replaceChildren(selected ? 'Change customer' : 'Add customer');
+
+    // Loyalty: only when the programme is on and a customer has been chosen.
+    const programme = loyalty();
+    loyaltyActions.replaceChildren();
+    loyaltyRow.hidden = !(selected && programme?.enabled);
+    if (!selected || !programme?.enabled) return;
+    const reward = cart.reward;
+    if (selected.loyaltyEnrolled) {
+      loyaltyText.textContent = reward
+        ? `Reward: ${reward.name} (${reward.pointsCost} points)`
+        : `${selected.loyaltyPoints ?? 0} points`;
+      if (reward) {
+        loyaltyActions.append(
+          createButton({
+            label: 'Remove reward',
+            size: 'sm',
+            variant: 'ghost',
+            onClick: () => cart.setReward(null),
+          }),
+        );
+      } else if (programme.rewards.length > 0) {
+        loyaltyActions.append(
+          createButton({ label: 'Redeem reward', size: 'sm', icon: 'gift', onClick: onRedeem }),
+        );
+      }
+    } else {
+      loyaltyText.textContent = 'Not in loyalty';
+      if (canJoinLoyalty) {
+        loyaltyActions.append(
+          createButton({ label: 'Join loyalty', size: 'sm', icon: 'plus', onClick: onJoinLoyalty }),
+        );
+      }
+    }
   };
   const empty = createEmptyState({
     icon: 'shopping-cart',
@@ -362,6 +412,8 @@ export function createCartPanel({
     el,
     render,
     destroy: unsubscribe,
+    /** Redraws the customer and loyalty rows (the programme's settings may have just loaded). */
+    refreshCustomer: renderCustomer,
     /**
      * Shows the register button where selling needs an open shift: it says which register
      * is open, or that none is.

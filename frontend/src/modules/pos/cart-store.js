@@ -35,8 +35,17 @@ export function createCartStore() {
   const items = new Map();
   /** @type {SaleDiscount | null} */
   let saleDiscount = null;
-  /** Who the sale is for, if anyone: a walk-in sale has no customer. @type {{ id: string, name: string } | null} */
+  /**
+   * Who the sale is for, if anyone: a walk-in sale has no customer.
+   * @type {{ id: string, name: string, loyaltyEnrolled?: boolean, loyaltyPoints?: number } | null}
+   */
   let customer = null;
+  /**
+   * A loyalty reward being redeemed. It shows as the sale discount, but the server works out the
+   * real discount from the reward itself and refuses to combine it with any other discount.
+   * @type {{ id: string, name: string, pointsCost: number, discountCents: number } | null}
+   */
+  let reward = null;
   /** @type {Set<() => void>} */
   const listeners = new Set();
   /** A note about something the store changed by itself, shown once. */
@@ -65,7 +74,10 @@ export function createCartStore() {
           notice = `The discount on ${withDiscount.name} was removed because it no longer fits.`;
         } else if (saleDiscount) {
           saleDiscount = null;
-          notice = 'The discount on the sale was removed because it no longer fits.';
+          notice = reward
+            ? 'The reward was removed because it is worth more than the sale.'
+            : 'The discount on the sale was removed because it no longer fits.';
+          reward = null;
         } else {
           throw error;
         }
@@ -127,12 +139,18 @@ export function createCartStore() {
     setLineDiscount(/** @type {string} */ variantId, /** @type {Discount | null} */ discount) {
       const item = items.get(variantId);
       if (!item) return;
+      // A reward cannot be combined with another discount.
+      if (reward && discount) {
+        reward = null;
+        saleDiscount = null;
+      }
       item.discount = discount;
       settle();
       emit();
     },
 
     setSaleDiscount(/** @type {SaleDiscount | null} */ discount) {
+      reward = null;
       saleDiscount = discount;
       settle();
       emit();
@@ -150,12 +168,37 @@ export function createCartStore() {
       items.clear();
       saleDiscount = null;
       customer = null;
+      reward = null;
       emit();
     },
 
-    setCustomer(/** @type {{ id: string, name: string } | null} */ next) {
+    setCustomer(
+      /** @type {{ id: string, name: string, loyaltyEnrolled?: boolean, loyaltyPoints?: number } | null} */ next,
+    ) {
+      // A reward belongs to the customer it was chosen for.
+      if (reward) {
+        reward = null;
+        saleDiscount = null;
+      }
       customer = next;
+      settle();
       emit();
+    },
+
+    /** Redeems a reward on this sale (or removes it with null). */
+    setReward(
+      /** @type {{ id: string, name: string, pointsCost: number, discountCents: number } | null} */ next,
+    ) {
+      reward = next;
+      saleDiscount = next
+        ? { type: 'amount', value: next.discountCents, reason: `Loyalty reward: ${next.name}` }
+        : null;
+      settle();
+      emit();
+    },
+
+    get reward() {
+      return reward;
     },
 
     /**
@@ -180,6 +223,7 @@ export function createCartStore() {
         });
       }
       saleDiscount = discount ?? null;
+      reward = null;
       settle();
       emit();
     },
@@ -243,7 +287,8 @@ export function createCartStore() {
             ? { discount: { type: item.discount.type, value: item.discount.value } }
             : {}),
         })),
-        ...(saleDiscount
+        // A reward's discount is worked out by the server from the reward, never sent.
+        ...(saleDiscount && !reward
           ? {
               discount: {
                 type: saleDiscount.type,

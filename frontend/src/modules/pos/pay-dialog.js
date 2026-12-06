@@ -251,6 +251,7 @@ export function openPayDialog({ cart, branch, note, onSold }) {
             ...cart.toRequest(),
             payments,
             ...(note ? { note } : {}),
+            ...(cart.customer ? { customerId: cart.customer.id } : {}),
           });
           modal.close('sold');
           onSold(result);

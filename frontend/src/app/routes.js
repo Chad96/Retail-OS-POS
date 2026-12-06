@@ -125,18 +125,17 @@ const productionRoutes = [
     name: 'customers',
     title: 'Customers',
     layout: 'app',
+    permission: 'customers.view',
     nav: { section: 'Sell', icon: 'contact' },
-    load: comingSoon({
-      title: 'Customers',
-      icon: 'contact',
-      phase: 7,
-      summary: 'Optional customer profiles, purchase history and loyalty.',
-      capabilities: [
-        'Customer profiles with privacy-conscious data capture (POPIA)',
-        'Purchase history and notes',
-        'Loyalty points and configurable rewards',
-      ],
-    }),
+    load: () => import('../modules/customers/customers.page.js'),
+  },
+  {
+    path: '/customers/:customerId',
+    name: 'customer',
+    title: 'Customer',
+    layout: 'app',
+    permission: 'customers.view',
+    load: () => import('../modules/customers/customer.page.js'),
   },
   {
     path: '/registers',

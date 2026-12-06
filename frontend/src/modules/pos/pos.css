@@ -581,3 +581,23 @@
   color: var(--color-info-soft-text);
   font-size: var(--text-sm);
 }
+
+/* Who the sale is for. Optional: a walk-in sale has no customer. */
+.pos__customer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+}
+
+.pos__customer[hidden] {
+  display: none;
+}
+
+.pos__customer-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

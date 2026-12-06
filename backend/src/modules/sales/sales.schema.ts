@@ -81,6 +81,8 @@ export const createSaleBody = z
     discount: saleDiscount.optional(),
     payments: z.array(payment).max(6),
     note: z.string().trim().max(500).optional(),
+    /** Optional: who the sale was for. A walk-in sale has no customer. */
+    customerId: z.uuid().optional(),
   })
   .strict();
 
@@ -205,6 +207,8 @@ export interface SaleRefundDto {
 }
 
 export interface SaleDetailDto extends SaleSummaryDto {
+  /** Who the sale was for; null for a walk-in sale (or when the caller may not see customers). */
+  customer: { id: string; name: string; anonymised: boolean } | null;
   receipt: ReceiptHeaderDto;
   refunds: SaleRefundDto[];
   /** Card money that can still go back to a card (paid by card, less card refunds so far). */

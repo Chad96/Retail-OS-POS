@@ -12,6 +12,7 @@ import {
   loadRefundsForSales,
   loadReceiptHeader,
   loadSale,
+  loadSaleCustomer,
   loadSaleItems,
   loadSalePayments,
   loadSales,
@@ -120,13 +121,16 @@ export async function getSale(
   const row = await loadSale(db.userDb, business.businessId, saleId);
   if (!row) throw new NotFoundError('Sale not found');
 
-  const [items, payments, branches, people, receipt, refundRows] = await Promise.all([
+  const [items, payments, branches, people, receipt, refundRows, customer] = await Promise.all([
     loadSaleItems(db.userDb, business.businessId, saleId),
     loadSalePayments(db.userDb, business.businessId, saleId),
     loadBranchNames(db.service, business.businessId, [row.branch_id]),
     loadPersonNames(db.userDb, [row.cashier_user_id]),
     loadReceiptHeader(db.service, business.businessId, row.branch_id),
     loadRefundsForSales(db.userDb, business.businessId, [saleId]),
+    business.permissions.has('customers.view')
+      ? loadSaleCustomer(db.service, business.businessId, saleId)
+      : Promise.resolve(null),
   ]);
   const refundIds = refundRows.map((r) => r.id);
   const [refundedQuantities, cardRefunded, refunderNames] = await Promise.all([
@@ -159,6 +163,7 @@ export async function getSale(
 
   return {
     ...summarise(row, branches, people, refundedCents),
+    customer,
     receipt,
     refunds: refundRows.map((r) => ({
       id: r.id,

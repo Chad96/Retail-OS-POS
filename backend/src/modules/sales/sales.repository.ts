@@ -309,7 +309,7 @@ export async function rpcCreateSale(
   businessId: string,
   body: CreateSaleBody,
 ): Promise<SaleResultDto> {
-  const { data, error } = await service.rpc('create_sale', {
+  const { data, error } = await service.rpc('create_sale_for_customer', {
     p_actor: actorUserId,
     p_business_id: businessId,
     p_branch_id: body.branchId,
@@ -318,6 +318,7 @@ export async function rpcCreateSale(
     p_discount: body.discount ?? null,
     p_payments: body.payments,
     p_note: body.note ?? null,
+    p_customer_id: body.customerId ?? null,
   });
   throwIfError(error);
   const r = data as RawSaleResult;
@@ -336,4 +337,31 @@ export async function rpcCreateSale(
     })),
     replayed: Boolean(r.replayed),
   };
+}
+
+/** The customer a sale was for, by name only (the link is fixed with the sale). */
+export async function loadSaleCustomer(
+  service: SupabaseClient,
+  businessId: string,
+  saleId: string,
+): Promise<{ id: string; name: string; anonymised: boolean } | null> {
+  const link = await service
+    .from('sale_customers')
+    .select('customer_id')
+    .eq('business_id', businessId)
+    .eq('sale_id', saleId)
+    .maybeSingle();
+  throwIfError(link.error);
+  if (!link.data) return null;
+  const customerId = (link.data as { customer_id: string }).customer_id;
+  const { data, error } = await service
+    .from('customers')
+    .select('id, name, anonymised_at')
+    .eq('business_id', businessId)
+    .eq('id', customerId)
+    .maybeSingle();
+  throwIfError(error);
+  if (!data) return null;
+  const c = data as { id: string; name: string; anonymised_at: string | null };
+  return { id: c.id, name: c.name, anonymised: c.anonymised_at !== null };
 }

@@ -692,6 +692,8 @@ describe('HTTP API', () => {
       expect(cashier.permissions).toEqual([
         'branches.view',
         'business.view',
+        'customers.create',
+        'customers.view',
         'inventory.view',
         'products.view',
         'registers.view',

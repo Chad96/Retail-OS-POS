@@ -8,6 +8,7 @@ import {
   getOfflineSettings,
   getOfflineSnapshot,
   listBranches,
+  sendOfflineSale,
 } from './core/api/resources.js';
 import { createAuthStore } from './core/auth/auth-store.js';
 import { createSupabaseBrowserClient } from './core/auth/supabase-client.js';
@@ -24,7 +25,15 @@ const workspace = createWorkspaceStore({ api: { getMe, listBranches } });
 const offline = createOfflineService({
   auth,
   workspace,
-  api: { getSettings: getOfflineSettings, getSnapshot: getOfflineSnapshot },
+  api: {
+    getSettings: getOfflineSettings,
+    getSnapshot: getOfflineSnapshot,
+    sendSale: sendOfflineSale,
+  },
+  businessName: () => {
+    const { memberships, activeBusinessId } = workspace.getState();
+    return memberships.find((m) => m.businessId === activeBusinessId)?.businessName ?? '';
+  },
   openStore: openOfflineStore,
   supported: isOfflineStorageSupported(),
 });

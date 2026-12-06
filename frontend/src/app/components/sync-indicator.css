@@ -1,0 +1,11 @@
+.sync-indicator {
+  display: inline-flex;
+}
+
+.sync-indicator[hidden] {
+  display: none;
+}
+
+.sync-indicator__link {
+  text-decoration: none;
+}

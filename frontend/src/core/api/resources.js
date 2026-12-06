@@ -1439,3 +1439,26 @@ export const setOfflineSettings = (body) =>
 
 /** @returns {Promise<import('../offline/catalogue-cache.js').Snapshot>} */
 export const getOfflineSnapshot = () => apiRequest('/v1/offline/snapshot', { business: true });
+
+/**
+ * Sends one queued offline sale. Only what was sold and the cash handed over go up: the
+ * server prices the sale from the catalogue the till used and works out every total.
+ *
+ * @param {import('../offline/offline-queue.js').QueueRecord} record
+ * @returns {Promise<import('../offline/offline-queue.js').SyncResult & { replayed: boolean }>}
+ */
+export const sendOfflineSale = (record) =>
+  apiRequest('/v1/offline/sales', {
+    method: 'POST',
+    business: true,
+    json: {
+      idempotencyKey: record.idempotencyKey,
+      branchId: record.branchId,
+      snapshotId: record.snapshotId,
+      soldAt: record.soldAt,
+      deviceId: record.deviceId,
+      localRef: record.localRef,
+      items: record.items,
+      cashTenderedCents: record.cashTenderedCents,
+    },
+  });

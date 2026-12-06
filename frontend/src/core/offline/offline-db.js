@@ -6,18 +6,30 @@ import Dexie from 'dexie';
  * never mixed with another's on a shared device. It holds only what the server sent for
  * offline use: no cost prices, card data, passwords or keys.
  *
- * Phase 9a stores the catalogue snapshot. The queue of offline sales arrives in 9b.
+ * It holds the catalogue snapshot (9a) and the durable queue of offline sales (9b). The queue
+ * is the only copy of a sale until the server has it, so nothing here deletes a queued sale
+ * except after the server has confirmed it, and clearing the catalogue never touches it.
  *
  * @typedef {import('./catalogue-cache.js').Snapshot} Snapshot
  * @typedef {import('./catalogue-cache.js').SnapshotItem} SnapshotItem
  * @typedef {import('./catalogue-cache.js').SnapshotInfo} SnapshotInfo
  *
  * @typedef {{
+ *   deviceId: () => Promise<string>,
+ *   nextLocalSeq: () => Promise<number>,
+ *   queueAdd: (record: import('./offline-queue.js').QueueRecord) => Promise<void>,
+ *   queueGet: (localId: string) => Promise<import('./offline-queue.js').QueueRecord | null>,
+ *   queueUpdate: (localId: string, patch: Partial<import('./offline-queue.js').QueueRecord>) => Promise<void>,
+ *   queueList: () => Promise<import('./offline-queue.js').QueueRecord[]>,
+ *   queueRemove: (localId: string) => Promise<void>,
  *   saveSnapshot: (snapshot: Snapshot) => Promise<SnapshotInfo>,
  *   getSnapshotInfo: () => Promise<SnapshotInfo | null>,
  *   findByCode: (code: string) => Promise<SnapshotItem | null>,
  *   search: (text: string, limit?: number) => Promise<SnapshotItem[]>,
+ *   list: (limit?: number, category?: string) => Promise<SnapshotItem[]>,
+ *   categories: () => Promise<string[]>,
  *   clear: () => Promise<void>,
+ *   clearCatalogue: () => Promise<void>,
  *   close: () => void,
  *   destroy: () => Promise<void>,
  * }} OfflineStore
@@ -41,8 +53,52 @@ export function openOfflineStore(scope) {
     // `*barcodes` indexes every barcode of an item, so a scan is one lookup.
     catalogue: 'variantId, sku, *barcodes',
   });
+  // 9b: the queue of offline sales, oldest first.
+  db.version(2).stores({
+    meta: 'key',
+    catalogue: 'variantId, sku, *barcodes',
+    queue: 'localId, status, createdAt',
+  });
 
   return {
+    async deviceId() {
+      const row = await db.table('meta').get('deviceId');
+      if (row) return row.value;
+      const value = `dev_${crypto.randomUUID().replaceAll('-', '').slice(0, 20)}`;
+      // Another tab may have made one first: keep whichever was stored.
+      return db.transaction('rw', db.table('meta'), async () => {
+        const again = await db.table('meta').get('deviceId');
+        if (again) return again.value;
+        await db.table('meta').put({ key: 'deviceId', value });
+        return value;
+      });
+    },
+
+    nextLocalSeq() {
+      return db.transaction('rw', db.table('meta'), async () => {
+        const row = await db.table('meta').get('localSeq');
+        const next = (row?.value ?? 0) + 1;
+        await db.table('meta').put({ key: 'localSeq', value: next });
+        return next;
+      });
+    },
+
+    async queueAdd(record) {
+      await db.table('queue').add(record);
+    },
+    async queueGet(localId) {
+      return (await db.table('queue').get(localId)) ?? null;
+    },
+    async queueUpdate(localId, patch) {
+      await db.table('queue').update(localId, patch);
+    },
+    queueList() {
+      return db.table('queue').orderBy('createdAt').toArray();
+    },
+    async queueRemove(localId) {
+      await db.table('queue').delete(localId);
+    },
+
     async saveSnapshot(snapshot) {
       /** @type {SnapshotInfo} */
       const info = {
@@ -90,11 +146,36 @@ export function openOfflineStore(scope) {
         .toArray();
     },
 
-    async clear() {
+    /** Removes the downloaded catalogue only. Queued sales and the device id stay. */
+    async clearCatalogue() {
       await db.transaction('rw', db.table('catalogue'), db.table('meta'), async () => {
         await db.table('catalogue').clear();
-        await db.table('meta').clear();
+        await db.table('meta').delete('snapshot');
       });
+    },
+
+    async clear() {
+      await this.clearCatalogue();
+    },
+
+    /** Lists items for the offline till, optionally within a category, by name. */
+    async list(limit = 60, category = '') {
+      const rows = await db
+        .table('catalogue')
+        .filter((item) => category === '' || item.category === category)
+        .toArray();
+      rows.sort(
+        (a, b) => a.name.localeCompare(b.name) || a.variantName.localeCompare(b.variantName),
+      );
+      return rows.slice(0, limit);
+    },
+
+    async categories() {
+      const names = new Set();
+      await db.table('catalogue').each((item) => {
+        if (item.category) names.add(item.category);
+      });
+      return [...names].sort((a, b) => a.localeCompare(b));
     },
 
     close: () => db.close(),

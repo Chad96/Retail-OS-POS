@@ -15,7 +15,7 @@ describe('initialsOf()', () => {
 });
 
 describe('user menu', () => {
-  function setup({ memberships = 1 } = {}) {
+  function setup({ memberships = 1, offline = undefined } = {}) {
     const list = [
       { businessId: 'b1', businessName: 'Alpha', role: { key: 'owner', name: 'Owner' } },
       { businessId: 'b2', businessName: 'Bravo', role: { key: 'cashier', name: 'Cashier' } },
@@ -40,6 +40,7 @@ describe('user menu', () => {
       auth: /** @type {any} */ (auth),
       workspace: /** @type {any} */ (workspace),
       router: /** @type {any} */ (router),
+      offline: /** @type {any} */ (offline),
     });
     document.body.append(menu.el);
     const trigger = menu.el.querySelector('button');
@@ -56,6 +57,34 @@ describe('user menu', () => {
     expect(text).toContain('Owner at Alpha');
     expect(text).not.toContain('Switch business'); // only one business
 
+    [...document.querySelectorAll('[role="menuitem"]')]
+      .find((i) => i.textContent === 'Sign out')
+      .click();
+    expect(auth.signOut).toHaveBeenCalledOnce();
+    document.body.replaceChildren();
+  });
+
+  it('does not sign out straight away while offline sales have not been sent', async () => {
+    const offline = {
+      getState: () => ({ queue: { unsynced: 2 } }),
+      syncNow: vi.fn(async () => {}),
+    };
+    const { trigger, auth } = setup({ offline });
+    trigger.click();
+    [...document.querySelectorAll('[role="menuitem"]')]
+      .find((i) => i.textContent === 'Sign out')
+      .click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(auth.signOut).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain('2 offline sales not sent yet');
+    expect(document.body.textContent).toContain('Stay signed in');
+    document.body.replaceChildren();
+  });
+
+  it('signs out at once when every offline sale has been sent', () => {
+    const offline = { getState: () => ({ queue: { unsynced: 0 } }) };
+    const { trigger, auth } = setup({ offline });
+    trigger.click();
     [...document.querySelectorAll('[role="menuitem"]')]
       .find((i) => i.textContent === 'Sign out')
       .click();

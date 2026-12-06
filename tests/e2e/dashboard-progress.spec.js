@@ -31,10 +31,10 @@ test.describe('the dashboard build progress', () => {
     await expect(reports).toContainText('Complete');
     await expect(reports).toContainText('register reconciliation');
 
-    // Offline sync is under way: the catalogue is built, offline cash sales are not.
+    // Offline sync is under way: the catalogue and offline cash sales are built, review is not.
     const sync = panel.getByRole('listitem').filter({ hasText: 'Offline sync' });
     await expect(sync).toContainText('In progress');
-    await expect(sync).toContainText('offline cash sales and reconciliation are next');
+    await expect(sync).toContainText('conflict review is next');
 
     // Later phases are not claimed.
     const hardware = panel.getByRole('listitem').filter({ hasText: 'Hardware' });

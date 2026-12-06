@@ -44,7 +44,7 @@ export const ROADMAP = [
   {
     phase: 9,
     title: 'Offline sync',
-    detail: 'Offline catalogue done; offline cash sales and reconciliation are next',
+    detail: 'Offline catalogue and offline cash sales done; conflict review is next',
   },
   { phase: 10, title: 'Hardware', detail: 'Scanners, printers, cash drawers' },
   { phase: 11, title: 'Production readiness', detail: 'Security, monitoring, deployment' },

@@ -31,6 +31,11 @@ export function createCatalogue({ rates, onAdd }) {
   let categoryId = '';
   let requestId = 0;
   let destroyed = false;
+  /**
+   * Set while the till is offline: the items come from the catalogue kept on this device.
+   * @type {import('../../core/offline/offline-service.js').OfflineService | null}
+   */
+  let offlineSource = null;
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
 
@@ -111,8 +116,69 @@ export function createCatalogue({ rates, onAdd }) {
     );
   };
 
+  /** @param {import('../../core/offline/catalogue-cache.js').SnapshotItem} item */
+  const toCartProduct = (item) => ({
+    variantId: item.variantId,
+    productId: item.productId,
+    name: item.variantName ? `${item.name} - ${item.variantName}` : item.name,
+    sku: item.sku,
+    unit: item.unit,
+    unitPriceCents: item.priceCents,
+    rateBps: item.rateBps,
+    tracksStock: item.tracksStock,
+  });
+
+  /** @param {import('../../core/offline/catalogue-cache.js').SnapshotItem} item */
+  const offlineTile = (item) => {
+    const product = toCartProduct(item);
+    return h(
+      'button',
+      {
+        type: 'button',
+        class: 'pos-tile',
+        'aria-label': `Add ${product.name}, ${formatMoney(item.priceCents)}`,
+        onClick: () => onAdd(product),
+      },
+      createProductThumb({ imageUrl: undefined, size: 'md' }),
+      h('span', { class: 'pos-tile__name' }, product.name),
+      h('span', { class: 'pos-tile__price tabular-nums' }, formatMoney(item.priceCents)),
+    );
+  };
+
+  /** The grid while offline, from the catalogue kept on this device. @param {number} id */
+  async function loadOffline(id) {
+    const source = offlineSource;
+    if (!source) return;
+    const items = query
+      ? await source.search(query, PAGE_SIZE)
+      : await source.list(PAGE_SIZE, categoryId);
+    if (destroyed || id !== requestId) return;
+    grid.setAttribute('aria-busy', 'false');
+    if (items.length === 0) {
+      grid.className = 'pos__grid pos__grid--empty';
+      grid.replaceChildren(
+        createEmptyState({
+          icon: 'search-x',
+          title: 'No products match',
+          description: query
+            ? `Nothing found for "${query}" in the catalogue on this device.`
+            : 'The catalogue on this device has no products here.',
+          headingLevel: 'h2',
+        }),
+      );
+      return;
+    }
+    grid.className = 'pos__grid';
+    grid.replaceChildren(...items.map(offlineTile));
+  }
+
   async function load() {
     const id = ++requestId;
+    if (offlineSource) {
+      grid.setAttribute('aria-busy', 'true');
+      await loadOffline(id);
+      return;
+    }
     grid.setAttribute('aria-busy', 'true');
     grid.className = 'pos__grid pos__grid--loading';
     grid.replaceChildren(
@@ -203,30 +269,40 @@ export function createCatalogue({ rates, onAdd }) {
     query = '';
     if (hadSearch) void load(); // back to the full grid, since the box is empty
 
-    try {
-      const found = await lookupVariant(code);
-      if (found) {
-        if (!found.variant.isActive || !found.product.isActive) {
-          toast.error('Not for sale', { message: `${found.product.name} can no longer be sold.` });
-        } else {
-          onAdd({
-            variantId: found.variant.id,
-            productId: found.product.id,
-            name: found.variant.name
-              ? `${found.product.name} - ${found.variant.name}`
-              : found.product.name,
-            sku: found.variant.sku,
-            unit: found.product.unit,
-            unitPriceCents: found.variant.sellingPriceCents,
-            rateBps: found.variant.vat.rateBps ?? 0,
-            tracksStock: found.product.trackStock,
-          });
-        }
+    if (offlineSource) {
+      const item = await offlineSource.findByCode(code);
+      if (item) {
+        onAdd(toCartProduct(item));
         return;
       }
-    } catch (error) {
-      toast.error('Could not look that up', { message: describeApiError(error) });
-      return;
+    } else {
+      try {
+        const found = await lookupVariant(code);
+        if (found) {
+          if (!found.variant.isActive || !found.product.isActive) {
+            toast.error('Not for sale', {
+              message: `${found.product.name} can no longer be sold.`,
+            });
+          } else {
+            onAdd({
+              variantId: found.variant.id,
+              productId: found.product.id,
+              name: found.variant.name
+                ? `${found.product.name} - ${found.variant.name}`
+                : found.product.name,
+              sku: found.variant.sku,
+              unit: found.product.unit,
+              unitPriceCents: found.variant.sellingPriceCents,
+              rateBps: found.variant.vat.rateBps ?? 0,
+              tracksStock: found.product.trackStock,
+            });
+          }
+          return;
+        }
+      } catch (error) {
+        toast.error('Could not look that up', { message: describeApiError(error) });
+        return;
+      }
     }
 
     // Nothing has this barcode or SKU: show matching names instead, unless the
@@ -272,6 +348,26 @@ export function createCatalogue({ rates, onAdd }) {
       grid,
     ),
     focus: () => search.focus(),
+    /**
+     * Switches between the live catalogue and the one kept on this device (while offline).
+     * @param {import('../../core/offline/offline-service.js').OfflineService | null} source
+     */
+    async setOffline(source) {
+      if (source === offlineSource) return;
+      offlineSource = source;
+      categoryId = '';
+      if (source) {
+        const names = await source.categories();
+        renderChips(names.map((name) => ({ id: name, name })));
+      } else {
+        try {
+          renderChips(await listCategories());
+        } catch {
+          renderChips([]);
+        }
+      }
+      void load();
+    },
     /** Reloads the grid (after a sale, prices or stock may have changed). */
     reload: () => void load(),
     destroy() {

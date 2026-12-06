@@ -21,6 +21,7 @@ import { openCustomerPickerDialog } from '../customers/customer-picker-dialog.js
 import { openCloseShiftDialog } from '../registers/close-shift-dialog.js';
 import { openOpenShiftDialog } from '../registers/open-shift-dialog.js';
 import { openParkDialog, openParkedSalesDialog } from './parked-dialog.js';
+import { openOfflinePayDialog, openOfflineSaleCompleteDialog } from './offline-sale-dialogs.js';
 import { openPayDialog, openSaleCompleteDialog } from './pay-dialog.js';
 import './pos.css';
 
@@ -38,7 +39,7 @@ import './pos.css';
  */
 export default {
   render(outlet, ctx) {
-    const { workspace } = ctx.services;
+    const { workspace, offline, status } = ctx.services;
     const canDiscount = workspace.can('sales.discount');
     const cart = createCartStore();
     /**
@@ -64,6 +65,8 @@ export default {
     const rates = new Map();
     let destroyed = false;
     let busy = false;
+    /** True while the till has no connection and may sell from the catalogue kept on this device. */
+    let offlineMode = false;
 
     if (workspace.can('loyalty.view')) {
       void getLoyalty()
@@ -303,6 +306,12 @@ export default {
         });
       },
       onRegister: () => {
+        if (offlineMode || isDisconnected()) {
+          toast.error('You are offline', {
+            message: 'A register can only be opened or closed while connected.',
+          });
+          return;
+        }
         const shift = shiftState.shift;
         if (!shift) {
           void promptOpenRegister();
@@ -310,6 +319,7 @@ export default {
         }
         void openCloseShiftDialog({
           shift,
+          offline,
           onClosed: () => {
             shiftState = { required: shiftState.required, shift: null };
             syncRegister();
@@ -373,6 +383,32 @@ export default {
         toast.error('Choose a branch first', {
           message: 'A sale is recorded against a branch. Pick one in the top bar.',
         });
+        return;
+      }
+      if (offlineMode) {
+        // No connection: cash only, kept on this device and sent later. The register was
+        // checked when the till last had a connection; the server checks it again on arrival.
+        busy = true;
+        try {
+          await openOfflinePayDialog({
+            cart,
+            branch,
+            offline,
+            onSold: (record) => {
+              exchangeNote = null;
+              void openOfflineSaleCompleteDialog({
+                record,
+                onNewSale: () => {
+                  cart.clear();
+                  root.classList.remove('pos--cart-open');
+                  catalogue.focus();
+                },
+              });
+            },
+          });
+        } finally {
+          busy = false;
+        }
         return;
       }
       // Where the branch has a register, a sale needs an open shift (the server insists).
@@ -471,6 +507,42 @@ export default {
     };
     document.addEventListener('keydown', onKeydown);
 
+    // ---- Offline: when the connection is gone, sell for cash from this device ------
+    const isDisconnected = () => {
+      const { network, api } = status.getState();
+      return network === 'offline' || api === 'down';
+    };
+    const exchangeBanner = () =>
+      exchangeNote ? `${exchangeNote}. Ring up the replacement items as a normal sale.` : null;
+
+    function applyMode() {
+      if (destroyed) return;
+      const disconnected = isDisconnected();
+      const canSell = offline.getState().canSellOffline;
+      const next = disconnected && canSell;
+      if (next !== offlineMode) {
+        offlineMode = next;
+        root.classList.toggle('pos--offline', next);
+        if (next) {
+          // Discounts, customers, rewards and parked sales need the server.
+          cart.setCustomer(null);
+          cart.setReward(null);
+          cart.setSaleDiscount(null);
+          for (const line of cart.lines) cart.setLineDiscount(line.variantId, null);
+        }
+        void catalogue.setOffline(next ? offline : null);
+      }
+      cartPanel.setBanner(
+        next
+          ? 'Offline: selling for cash only. Sales are kept on this device and sent when the connection returns.'
+          : disconnected
+            ? 'No connection, and this device cannot sell offline (offline selling is off, or the catalogue has not been downloaded or is too old). Reconnect to keep selling.'
+            : exchangeBanner(),
+      );
+    }
+    const unsubscribeStatus = status.subscribe(applyMode);
+    const unsubscribeOffline = offline.subscribe(applyMode);
+
     // The parked count follows the branch chosen in the top bar.
     let shownBranchId = workspace.getState().activeBranchId;
     const unsubscribeBranch = workspace.subscribe(() => {
@@ -494,11 +566,9 @@ export default {
 
     outlet.append(root);
     queueMicrotask(() => catalogue.focus());
-    if (exchangeNote) {
-      // A standing note inside the sale, not a toast: on a phone a toast can sit over the
-      // "View sale" bar and block it.
-      cartPanel.setBanner(`${exchangeNote}. Ring up the replacement items as a normal sale.`);
-    }
+    // A standing note inside the sale, not a toast: on a phone a toast can sit over the
+    // "View sale" bar and block it. (Also shows the offline notice if the till opens offline.)
+    applyMode();
 
     return () => {
       destroyed = true;
@@ -506,6 +576,8 @@ export default {
       window.removeEventListener('beforeunload', onBeforeUnload);
       unsubscribeBar();
       unsubscribeBranch();
+      unsubscribeStatus();
+      unsubscribeOffline();
       cartPanel.destroy();
       catalogue.destroy();
     };

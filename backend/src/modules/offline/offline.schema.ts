@@ -44,3 +44,69 @@ export interface CatalogueSnapshotDto {
   itemCount: number;
   items: SnapshotItemDto[];
 }
+
+/**
+ * An offline cash sale, sent when the till is back online. It carries what was sold and
+ * the cash handed over, plus where the prices came from; never a price, VAT rate, total,
+ * discount, customer or cashier. The server prices the sale from the snapshot.
+ */
+export const offlineSaleBody = z
+  .object({
+    /** Made once when the sale is rung up and kept on the device, so a retry is safe. */
+    idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,100}$/),
+    branchId: z.uuid(),
+    snapshotId: z.uuid(),
+    /** When the sale was made, by the till's clock. */
+    soldAt: z.iso.datetime({ offset: true }),
+    deviceId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
+    /** The reference printed on the provisional receipt. */
+    localRef: z.string().regex(/^[A-Za-z0-9_-]{4,40}$/),
+    items: z
+      .array(
+        z
+          .object({
+            variantId: z.uuid(),
+            quantity: z.number().positive().max(999999),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(100),
+    cashTenderedCents: z.number().int().min(0).max(9_999_999_999),
+  })
+  .strict();
+
+export type OfflineSaleBody = z.infer<typeof offlineSaleBody>;
+
+export type OfflineConflictDto =
+  | {
+      kind: 'price_changed';
+      variantId: string;
+      description: string;
+      soldCents: number;
+      currentCents: number;
+    }
+  | {
+      kind: 'rate_changed';
+      variantId: string;
+      description: string;
+      soldBps: number;
+      currentBps: number;
+    }
+  | { kind: 'no_longer_for_sale'; variantId: string; description: string }
+  | { kind: 'stock_recount'; variantId: string; description: string; quantityAfter: number };
+
+export interface OfflineSaleResultDto {
+  saleId: string;
+  invoiceNumber: string;
+  totalCents: number;
+  vatCents: number;
+  roundingCents: number;
+  amountDueCents: number;
+  changeCents: number;
+  replayed: boolean;
+  /** `needs_review` when anything differs from today; see conflicts. */
+  status: 'synced' | 'needs_review' | 'reviewed';
+  conflicts: OfflineConflictDto[];
+  soldAt: string;
+}

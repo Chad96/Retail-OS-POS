@@ -73,7 +73,7 @@ export function createCartPanel({
   loyaltyRow.hidden = true;
   const customerRow = h(
     'div',
-    { class: 'pos__customer-wrap' },
+    { class: 'pos__customer-wrap', 'data-online-only': '' },
     h('div', { class: 'pos__customer' }, customerName, customerButton),
     loyaltyRow,
   );
@@ -157,6 +157,7 @@ export function createCartPanel({
     icon: 'pause',
     onClick: onPark,
   });
+  parkButton.dataset.onlineOnly = '';
   const parkedButton = createButton({
     label: 'Parked sales',
     size: 'sm',
@@ -164,6 +165,8 @@ export function createCartPanel({
     icon: 'clock',
     onClick: onShowParked,
   });
+  parkedButton.dataset.onlineOnly = '';
+  if (saleDiscountButton) saleDiscountButton.dataset.onlineOnly = '';
   // Only shown where the branch has a register, so selling needs an open shift.
   const registerButton = createButton({
     label: 'Register',
@@ -239,6 +242,7 @@ export function createCartPanel({
           },
         })
       : null;
+    if (discountButton) discountButton.dataset.onlineOnly = '';
 
     const el = h(
       'li',

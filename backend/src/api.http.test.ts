@@ -139,6 +139,7 @@ describe('HTTP edge behaviour (no database)', () => {
       ['GET', '/v1/offline/settings'],
       ['PUT', '/v1/offline/settings'],
       ['GET', '/v1/offline/snapshot'],
+      ['POST', '/v1/offline/sales'],
       ['GET', '/v1/reports/stock/export?section=summary'],
       ['GET', '/v1/reports/vat?from=2026-01-01&to=2026-01-31'],
       ['GET', '/v1/reports/vat/export?from=2026-01-01&to=2026-01-31'],

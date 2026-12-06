@@ -10,7 +10,24 @@ const HOUR = 3_600_000;
 function fakeStore() {
   /** @type {any} */
   let info = null;
+  /** @type {Map<string, any>} */
+  const queue = new Map();
+  let seq = 0;
   return {
+    queue,
+    deviceId: async () => 'dev_testdevice1234',
+    nextLocalSeq: async () => ++seq,
+    queueAdd: async (r) => void queue.set(r.localId, { ...r }),
+    queueGet: async (id) => (queue.has(id) ? { ...queue.get(id) } : null),
+    queueUpdate: async (id, patch) => void queue.set(id, { ...queue.get(id), ...patch }),
+    queueList: async () =>
+      [...queue.values()].map((r) => ({ ...r })).sort((a, b) => a.createdAt - b.createdAt),
+    queueRemove: async (id) => void queue.delete(id),
+    clearCatalogue: vi.fn(async () => {
+      info = null;
+    }),
+    list: async () => [],
+    categories: async () => [],
     saveSnapshot: vi.fn(async (snapshot) => {
       info = { ...snapshot, items: undefined };
       return info;
@@ -42,6 +59,13 @@ function setup({ enabled = true, online = true, canSell = true, takenAgoMs = nul
   }
   const api = {
     getSettings: vi.fn(async () => ({ enabled, maxAgeDays: 7 })),
+    sendSale: vi.fn(async (record) => ({
+      saleId: `sale-${record.localRef}`,
+      invoiceNumber: 'INV-000001',
+      totalCents: 10000,
+      status: 'synced',
+      conflicts: [],
+    })),
     getSnapshot: vi.fn(async () => ({
       snapshotId: 'new',
       takenAt: new Date(NOW).toISOString(),
@@ -69,6 +93,7 @@ function setup({ enabled = true, online = true, canSell = true, takenAgoMs = nul
     openStore: () => store,
     now: () => clock,
     isOnline: () => online,
+    tickMs: 3_600_000,
   });
   return {
     service,
@@ -221,5 +246,123 @@ describe('the offline service', () => {
     await settle();
     await t.service.clearLocalData();
     expect(t.service.getState().info).toBeNull();
+  });
+  const aSale = {
+    items: [
+      {
+        variantId: 'v1',
+        name: 'Tea',
+        sku: 'TEA',
+        unit: 'each',
+        unitPriceCents: 5000,
+        rateBps: 1500,
+        quantity: 2,
+      },
+    ],
+    tenderedCents: 10000,
+    branch: { id: 'br', name: 'Main' },
+  };
+
+  it('keeps an offline cash sale on the device and sends it when online', async () => {
+    const t = setup({ takenAgoMs: HOUR });
+    t.service.start();
+    await settle();
+    await settle();
+    expect(t.service.getState().canSellOffline).toBe(true);
+    const record = await t.service.sellOffline(aSale);
+    expect(record).toMatchObject({
+      status: 'LOCAL_PENDING',
+      localRef: expect.stringMatching(/^OFF-/),
+    });
+    await settle();
+    await settle();
+    expect(t.api.sendSale).toHaveBeenCalledOnce();
+    expect(t.service.getState().queue).toMatchObject({ unsynced: 0, synced: 1 });
+  });
+
+  it('keeps the sale, and does not send it, while the device is offline', async () => {
+    const t = setup({ takenAgoMs: HOUR, online: false });
+    t.service.start();
+    await settle();
+    await settle();
+    await t.service.sellOffline(aSale);
+    await settle();
+    expect(t.api.sendSale).not.toHaveBeenCalled();
+    expect(t.service.getState().queue).toMatchObject({ unsynced: 1, waiting: 1 });
+  });
+
+  it('will not sell from a catalogue that is too old, or when offline selling is off', async () => {
+    const old = setup({ takenAgoMs: 8 * 24 * HOUR, online: false });
+    old.service.start();
+    await settle();
+    await settle();
+    expect(old.service.getState().canSellOffline).toBe(false);
+    await expect(old.service.sellOffline(aSale)).rejects.toThrow(/not available/);
+
+    const off = setup({ enabled: false });
+    off.service.start();
+    await settle();
+    await settle();
+    await expect(off.service.sellOffline(aSale)).rejects.toThrow(/not available/);
+  });
+
+  it('keeps unsent sales when the person signs out, so nothing is lost', async () => {
+    const t = setup({ takenAgoMs: HOUR, online: false });
+    t.service.start();
+    await settle();
+    await settle();
+    await t.service.sellOffline(aSale);
+    t.signOut();
+    await settle();
+    expect(t.store.destroy).not.toHaveBeenCalled();
+    expect(t.store.close).toHaveBeenCalled();
+    expect(t.store.queue.size).toBe(1);
+  });
+
+  it('keeps unsent sales when offline selling is switched off, and still sends them', async () => {
+    const t = setup({ takenAgoMs: HOUR, online: false });
+    t.service.start();
+    await settle();
+    await settle();
+    await t.service.sellOffline(aSale);
+    t.api.getSettings.mockResolvedValue({ enabled: false, maxAgeDays: 7 });
+    await t.service.reloadSettings();
+    await settle();
+    expect(t.store.destroy).not.toHaveBeenCalled();
+    expect(t.store.clearCatalogue).toHaveBeenCalled();
+    expect(t.service.getState().info).toBeNull();
+    expect(t.store.queue.size).toBe(1);
+  });
+
+  it('puts a sale caught mid-send back to waiting on the next start', async () => {
+    const t = setup({ takenAgoMs: HOUR, online: false });
+    t.store.queue.set('stuck', {
+      localId: 'stuck',
+      localRef: 'OFF-TEST-0001',
+      status: 'SYNCING',
+      createdAt: 1,
+    });
+    t.service.start();
+    await settle();
+    await settle();
+    expect(t.store.queue.get('stuck').status).toBe('LOCAL_PENDING');
+  });
+
+  it('counts the sales by state', async () => {
+    const t = setup({ takenAgoMs: HOUR, online: false });
+    t.store.queue.set('a', { localId: 'a', status: 'REQUIRES_REVIEW', createdAt: 1 });
+    t.store.queue.set('b', { localId: 'b', status: 'SYNC_FAILED', createdAt: 2 });
+    t.store.queue.set('c', { localId: 'c', status: 'SYNCED', createdAt: 3 });
+    t.service.start();
+    await settle();
+    await settle();
+    expect(t.service.getState().queue).toEqual({
+      unsynced: 2,
+      waiting: 0,
+      failed: 1,
+      review: 1,
+      syncing: 0,
+      synced: 1,
+    });
   });
 });

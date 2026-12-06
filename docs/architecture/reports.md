@@ -1,6 +1,6 @@
 # Reports (Phase 8)
 
-What exists after slice 8a: sales reports (sales, refunds, VAT, cost, gross profit, breakdowns) and CSV export, and real figures on the dashboard's "Today" panel. Stock valuation, the VAT report, register reconciliation and PDF export are slice 8b.
+What exists after slice 8b: sales reports (sales, refunds, VAT, cost, gross profit, breakdowns), stock valuation, a VAT report, register reconciliation, CSV export of each, printing or saving any report as a PDF, and real figures on the dashboard's "Today" panel.
 
 ## The ideas
 
@@ -36,7 +36,16 @@ Cost and profit are **null for anyone without `reports.view_costs`** (the API om
 
 `GET /v1/reports/sales?from&to&branchId&group` and `GET /v1/reports/sales/export`. The **Reports** screen has period presets (today, this week, last month, ...) or custom dates, a branch filter, grouping by day, week or month, tiles, a bar chart with the same figures as a table, and a table and an Export button for each breakdown. The dashboard's Today panel shows today's net sales, sales, VAT, refunds and (for those who may) gross profit.
 
-## Not yet (8b and later)
+## Slice 8b: stock, VAT and registers
 
-- Stock valuation, the VAT report (output VAT by rate; a working summary, not a VAT201 return) and register reconciliation across shifts.
-- PDF export, scheduled or emailed reports, custom report builders, forecasting.
+All three are worked out by database functions (`stock_valuation_report`, `vat_report`, `register_reconciliation`), need `reports.view`, only include branches the caller may use (`private.report_branches`), and are read through `GET /v1/reports/stock`, `/vat` and `/registers`, each with an `/export` CSV.
+
+- **Stock value** is a snapshot of **now**, not of a past date. It counts stock-tracked products. *At cost* uses each product's **current** cost price (excluding VAT); *at selling price* uses the **current** selling price (VAT included). Both are shown by branch, by category and for the 20 most valuable products. **Negative (oversold) stock is counted separately and never valued**, so it cannot hide real stock. In-stock products with no cost price are counted and warned about (they are valued at nothing). Cost values are null without `reports.view_costs`, in the API, the screen and the CSV.
+- **VAT report** shows VAT on sales less VAT on refunds, grouped by tax category, treatment and rate, using the rate and VAT **recorded on each sale line at the time**. A refund counts on the day it was made, at the rate of the original sale. It agrees with the sales report's VAT for the same period. It is a **working summary to help prepare a VAT201, not a return**: there is no input VAT because purchase costs are recorded excluding VAT. Have an accountant check it before it is used.
+- **Register reconciliation** lists shifts **opened** in the period (days in the business time zone, latest 500) with the opening float, cash and card sales, cash refunds, cash in and out, expected cash, counted cash, the difference and its reason, and whether a flagged close has been reviewed. The cash breakdown comes from `shift_totals`, the same function the till uses, so the two cannot disagree. Totals count every shift in the period: balanced, short, over, flagged and awaiting review.
+- **PDF**: every report screen has "Print or save as PDF". It uses the browser's print dialog with a print style sheet that hides the menus and filters. There is **no server-side PDF** yet (it would need a new dependency); scheduled or emailed reports are not built.
+
+## Not yet
+
+- Server-generated PDFs, scheduled or emailed reports, custom report builders, forecasting.
+- Historical stock valuation (as at a past date) and input VAT.

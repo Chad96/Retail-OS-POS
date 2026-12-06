@@ -109,3 +109,47 @@
   margin: 0;
   font-size: var(--text-sm);
 }
+
+.report-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Printing a report (or saving it as a PDF): just the report, nothing around it. */
+@media print {
+  .sidebar,
+  .topbar,
+  .report-nav,
+  .report-filters,
+  .report-actions,
+  .report-panel__head button,
+  .toast-region {
+    display: none !important;
+  }
+
+  .app-layout,
+  .app-main,
+  .app-outlet {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .report-page {
+    padding: 0;
+    max-width: none;
+  }
+
+  .report-panel,
+  .report-tile {
+    break-inside: avoid;
+  }
+}

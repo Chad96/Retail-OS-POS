@@ -23,6 +23,7 @@
  *   status: import('./services/system-status.js').SystemStatusStore,
  *   auth: import('../core/auth/auth-store.js').AuthStore,
  *   workspace: import('../core/auth/workspace-store.js').WorkspaceStore,
+ *   offline: import('../core/offline/offline-service.js').OfflineService,
  * }} AppServices
  *
  * @typedef {{

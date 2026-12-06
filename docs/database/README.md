@@ -97,6 +97,8 @@ erDiagram
 
 Reports (`public.sales_report`) are a function, not a table: it reads the immutable sale, refund and cost rows and returns the whole report, so no report data is stored. It is callable only by the backend, re-checks `reports.view` and branch access, and only returns cost and profit to `reports.view_costs`. Phase 8b adds `public.stock_valuation_report`, `public.vat_report` and `public.register_reconciliation` on the same terms (functions, service-role only, permission and branch checks inside), plus the helper `private.report_branches`.
 
+Phase 9a adds `business_settings` (offline selling switch, read by people who sell, written only through `public.set_offline_settings` which needs `business.manage` and audits), and the immutable, browser-unreadable `catalogue_snapshots` and `catalogue_snapshot_data` written by `public.take_catalogue_snapshot` (see [offline.md](../architecture/offline.md)).
+
 `authenticated` and `anon` have **no insert, update or delete privileges anywhere**. All writes use the backend's service role.
 
 ## Row Level Security

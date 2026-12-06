@@ -17,8 +17,9 @@ describe('the dashboard build roadmap', () => {
     }
   });
 
-  it('shows phases 0-8 as built and offline sync as up next', () => {
-    // Phases 0-8 are complete; phase 9 (offline sync) has not been started.
+  it('shows phases 0-8 as built and offline sync as the phase in progress', () => {
+    // Phases 0-8 are complete; phase 9 (offline sync) is under way: the offline catalogue is
+    // built, offline cash sales and reconciliation are not.
     expect(CURRENT_PHASE).toBe(9);
     expect(ROADMAP.find((i) => i.phase === 4)?.detail).toMatch(/refunds/);
     expect(ROADMAP.find((i) => i.phase === 5)?.detail).toMatch(/shifts/);
@@ -26,7 +27,8 @@ describe('the dashboard build roadmap', () => {
     expect(ROADMAP.find((i) => i.phase === 7)?.detail).toMatch(/loyalty points and rewards/);
     expect(ROADMAP.find((i) => i.phase === 7)?.badge).toBeUndefined();
     expect(ROADMAP.find((i) => i.phase === 8)?.detail).toMatch(/register reconciliation/);
-    expect(ROADMAP.find((i) => i.phase === CURRENT_PHASE)?.badge).toBe('Up next');
+    expect(ROADMAP.find((i) => i.phase === CURRENT_PHASE)?.badge).toBeUndefined();
+    expect(ROADMAP.find((i) => i.phase === CURRENT_PHASE)?.detail).toMatch(/offline cash sales/);
   });
 
   it('only describes later phases as upcoming: nothing after the current phase claims to be built', () => {

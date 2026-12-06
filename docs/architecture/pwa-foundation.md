@@ -18,13 +18,13 @@ RetailOS POS is designed to be installable and to support an approved offline wo
 
 ## What is explicitly deferred
 
-All of the following are Phase 9 work, per the master prompt, and nothing in Phases 0–1 should be read as implementing them:
+Phase 9a has since added the Dexie catalogue snapshot, persistent-storage request and device-loss warnings (see [offline.md](offline.md)). The rest is still Phase 9 work (9b and 9c), per the master prompt:
 
-- IndexedDB/Dexie product catalogue cache and local pricing/tax snapshot.
+- ~~IndexedDB/Dexie product catalogue cache and local pricing/tax snapshot~~ (done in 9a).
 - The durable offline transaction queue and its states (`LOCAL_PENDING`, `SYNCING`, `SYNCED`, `SYNC_FAILED`, `REQUIRES_REVIEW`).
 - Idempotency-key generation and retry/backoff sync logic.
 - Multi-register stock-conflict detection and reconciliation workflow.
-- Persistent storage requests (`navigator.storage.persist()`) and device-loss warnings.
+- ~~Persistent storage requests (`navigator.storage.persist()`) and device-loss warnings~~ (done in 9a).
 
 `frontend/src/core/storage/local-preferences.js` is a small `localStorage` helper for UI preferences (theme, last-used branch) only — it is not, and must not become, the offline data store. Do not extend it ad hoc to hold business/transaction data; build the Phase 9 engine as its own module instead.
 

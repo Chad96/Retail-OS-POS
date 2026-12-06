@@ -36,10 +36,11 @@ const LAYOUTS = {
  *   getHealth: () => Promise<{ uptimeSeconds: number }>,
  *   auth: import('../core/auth/auth-store.js').AuthStore,
  *   workspace: import('../core/auth/workspace-store.js').WorkspaceStore,
+ *   offline: import('../core/offline/offline-service.js').OfflineService,
  * }} deps
  */
 export function startApp(root, deps) {
-  const { auth, workspace } = deps;
+  const { auth, workspace, offline } = deps;
   const theme = createThemeController();
   const status = createSystemStatus({
     getHealth: deps.getHealth,
@@ -48,7 +49,7 @@ export function startApp(root, deps) {
   status.start();
 
   /** @type {import('./page.js').AppServices} */
-  const services = { theme, status, auth, workspace };
+  const services = { theme, status, auth, workspace, offline };
 
   // API calls carry the session token; the active business is only a request
   // that the server verifies. A 401 means the session is gone: sign out.
@@ -57,6 +58,9 @@ export function startApp(root, deps) {
     getBusinessId: () => workspace.getState().activeBusinessId,
     onUnauthorized: () => void auth.signOut(),
   });
+
+  // Offline data follows the signed-in person and business; it needs the API configured above.
+  offline.start();
 
   const progress = createRouteProgress();
   document.body.append(progress.el);

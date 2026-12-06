@@ -1422,3 +1422,20 @@ export const exportRegisterReconciliation = (params) =>
   apiDownload(`/v1/reports/registers/export?${query({ ...params })}`, {
     fallbackName: 'registers.csv',
   });
+
+/**
+ * Offline selling (Phase 9). The setting is the owner's decision; the snapshot is the
+ * catalogue a till keeps on the device. It never includes cost prices or stock.
+ *
+ * @typedef {{ enabled: boolean, maxAgeDays: number }} OfflineSettings
+ */
+
+/** @returns {Promise<OfflineSettings>} */
+export const getOfflineSettings = () => apiRequest('/v1/offline/settings', { business: true });
+
+/** @param {OfflineSettings} body @returns {Promise<OfflineSettings>} */
+export const setOfflineSettings = (body) =>
+  apiRequest('/v1/offline/settings', { method: 'PUT', json: body, business: true });
+
+/** @returns {Promise<import('../offline/catalogue-cache.js').Snapshot>} */
+export const getOfflineSnapshot = () => apiRequest('/v1/offline/snapshot', { business: true });

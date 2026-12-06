@@ -12,6 +12,7 @@ import { createSelect } from '../../components/form/select.js';
 import { createPageHeader } from '../../components/page-header/page-header.js';
 import { createTable } from '../../components/table/table.js';
 import { toast } from '../../components/toast/toast.js';
+import { createReportNav } from './report-nav.js';
 import { bucketLabel, formatMargin, PRESETS, presetRange, todayIn } from './report-range.js';
 import './reports.css';
 
@@ -492,11 +493,18 @@ export default {
     outlet.append(
       h(
         'div',
-        { class: 'page' },
+        { class: 'page report-page' },
         createPageHeader({
           title: 'Reports',
           description: 'Sales, refunds, VAT and profit, worked out from your records.',
+          actions: createButton({
+            label: 'Print or save as PDF',
+            icon: 'printer',
+            variant: 'secondary',
+            onClick: () => window.print(),
+          }),
         }),
+        createReportNav('sales'),
         h('div', { class: 'report-filters' }, preset.el, customDates, branch.el, group.el),
         alertSlot,
         body,

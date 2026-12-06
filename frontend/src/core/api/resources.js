@@ -1357,3 +1357,68 @@ export const exportSalesReport = (section, params) =>
   apiDownload(`/v1/reports/sales/export?${query({ ...params, section })}`, {
     fallbackName: `sales-${section}.csv`,
   });
+
+/**
+ * Stock valuation, the VAT report and register reconciliation (Phase 8b). Cost values are
+ * null for people without permission to see costs.
+ *
+ * @typedef {{ units: number, costValueCents: number | null, retailValueCents: number }} StockValue
+ * @typedef {{
+ *   asOf: string, canSeeCosts: boolean,
+ *   totals: StockValue & { linesInStock: number, negativeLines: number, negativeUnits: number, noCostLines: number | null },
+ *   byBranch: Array<StockValue & { branchId: string, name: string }>,
+ *   byCategory: Array<StockValue & { categoryId: string | null, name: string }>,
+ *   topLines: Array<StockValue & { variantId: string, description: string, sku: string, category: string, noCost: boolean | null }>,
+ * }} StockReport
+ * @typedef {{ salesInclCents: number, salesVatCents: number, refundsInclCents: number, refundsVatCents: number, netInclCents: number, netVatCents: number, netExclCents: number }} VatAmounts
+ * @typedef {{
+ *   period: { from: string, to: string, timezone: string, branchId: string | null },
+ *   totals: VatAmounts,
+ *   byRate: Array<VatAmounts & { category: string, treatment: 'standard' | 'zero_rated' | 'exempt', rateBps: number }>,
+ * }} VatReport
+ * @typedef {{
+ *   shiftId: string, registerId: string, registerName: string, branchId: string, branchName: string,
+ *   openedBy: string, openedAt: string, closedBy: string, closedAt: string | null, status: 'open' | 'closed',
+ *   openingFloatCents: number, cashSalesCents: number, cardSalesCents: number, cashRefundsCents: number,
+ *   cardRefundsCents: number, cashInCents: number, cashOutCents: number, expectedCents: number,
+ *   countedCents: number | null, varianceCents: number | null, varianceReason: string | null,
+ *   reviewRequired: boolean, reviewed: boolean, reviewedBy: string,
+ * }} ReconciliationShift
+ * @typedef {{
+ *   period: { from: string, to: string, timezone: string, branchId: string | null },
+ *   totals: { shifts: number, openShifts: number, closedShifts: number, balancedShifts: number, overCents: number, shortCents: number, netVarianceCents: number, flaggedShifts: number, awaitingReview: number },
+ *   shifts: ReconciliationShift[], truncated: boolean,
+ * }} Reconciliation
+ * @typedef {{ from: string, to: string, branchId?: string }} PeriodReportParams
+ */
+
+/** @param {{ branchId?: string }} params @returns {Promise<StockReport>} */
+export const getStockReport = (params) =>
+  apiRequest(`/v1/reports/stock?${query({ ...params })}`, { business: true });
+
+/**
+ * @param {'summary' | 'branches' | 'categories' | 'products'} section
+ * @param {{ branchId?: string }} params
+ */
+export const exportStockReport = (section, params) =>
+  apiDownload(`/v1/reports/stock/export?${query({ ...params, section })}`, {
+    fallbackName: `stock-${section}.csv`,
+  });
+
+/** @param {PeriodReportParams} params @returns {Promise<VatReport>} */
+export const getVatReport = (params) =>
+  apiRequest(`/v1/reports/vat?${query({ ...params })}`, { business: true });
+
+/** @param {PeriodReportParams} params */
+export const exportVatReport = (params) =>
+  apiDownload(`/v1/reports/vat/export?${query({ ...params })}`, { fallbackName: 'vat.csv' });
+
+/** @param {PeriodReportParams} params @returns {Promise<Reconciliation>} */
+export const getRegisterReconciliation = (params) =>
+  apiRequest(`/v1/reports/registers?${query({ ...params })}`, { business: true });
+
+/** @param {PeriodReportParams} params */
+export const exportRegisterReconciliation = (params) =>
+  apiDownload(`/v1/reports/registers/export?${query({ ...params })}`, {
+    fallbackName: 'registers.csv',
+  });

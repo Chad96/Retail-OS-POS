@@ -1,10 +1,18 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { requireBusiness, requireUser, type AuthGuards } from '../../core/auth/auth-guards.js';
 import type { AppContext } from '../../core/context.js';
-import { offlineSaleBody, offlineSettingsBody } from './offline.schema.js';
+import {
+  offlineReviewParams,
+  offlineReviewQuery,
+  offlineSaleBody,
+  offlineSettingsBody,
+  reviewOfflineSaleBody,
+} from './offline.schema.js';
 import {
   createOfflineSale,
   getOfflineSettings,
+  listOfflineSales,
+  reviewOfflineSale,
   setOfflineSettings,
   takeCatalogueSnapshot,
 } from './offline.service.js';
@@ -63,4 +71,24 @@ export async function offlineRoutes(
       return reply.status(result.replayed ? 200 : 201).send(result);
     },
   );
+
+  // A manager's list of offline sales the server flagged, and the record that one was looked at.
+  const review = { preHandler: guards.authorize('offline.review') };
+
+  app.get('/offline/review', review, async (request: FastifyRequest) => {
+    const query = offlineReviewQuery.parse(request.query);
+    return listOfflineSales(service(), requireUser(request).id, requireBusiness(request), query);
+  });
+
+  app.post('/offline/sales/:saleId/review', review, async (request: FastifyRequest) => {
+    const { saleId } = offlineReviewParams.parse(request.params);
+    const body = reviewOfflineSaleBody.parse(request.body ?? {});
+    return reviewOfflineSale(
+      service(),
+      requireUser(request).id,
+      requireBusiness(request),
+      saleId,
+      body,
+    );
+  });
 }

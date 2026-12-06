@@ -3,10 +3,13 @@ import type { BusinessContext } from '../../core/auth/auth.types.js';
 import { throwIfError } from '../../core/db/db-errors.js';
 import type {
   CatalogueSnapshotDto,
+  OfflineReviewListDto,
+  OfflineReviewQuery,
   OfflineSaleBody,
   OfflineSaleResultDto,
   OfflineSettingsBody,
   OfflineSettingsDto,
+  ReviewOfflineSaleBody,
 } from './offline.schema.js';
 
 export async function getOfflineSettings(
@@ -94,4 +97,48 @@ export async function createOfflineSale(
     conflicts: r.conflicts ?? [],
     soldAt: r.soldAt,
   };
+}
+
+/** Flagged offline sales at the branches the caller may use. */
+export async function listOfflineSales(
+  service: SupabaseClient,
+  actorUserId: string,
+  business: BusinessContext,
+  query: OfflineReviewQuery,
+): Promise<OfflineReviewListDto> {
+  const { data, error } = await service.rpc('list_offline_sales', {
+    p_actor: actorUserId,
+    p_business_id: business.businessId,
+    p_branch_id: query.branchId ?? null,
+    p_status: query.status,
+    p_limit: query.pageSize,
+    p_offset: (query.page - 1) * query.pageSize,
+  });
+  throwIfError(error);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- built by our own function; converted below
+  const r = data as any;
+  return {
+    total: Number(r.total),
+    awaitingReview: Number(r.awaitingReview),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    items: r.items.map((i: any) => ({ ...i, totalCents: Number(i.totalCents) })),
+  };
+}
+
+/** A manager records that they looked at what differed. The sale itself never changes. */
+export async function reviewOfflineSale(
+  service: SupabaseClient,
+  actorUserId: string,
+  business: BusinessContext,
+  saleId: string,
+  body: ReviewOfflineSaleBody,
+): Promise<{ saleId: string; status: 'reviewed'; ownSale: boolean }> {
+  const { data, error } = await service.rpc('review_offline_sale', {
+    p_actor: actorUserId,
+    p_business_id: business.businessId,
+    p_sale_id: saleId,
+    p_note: body.note ?? null,
+  });
+  throwIfError(error);
+  return data as { saleId: string; status: 'reviewed'; ownSale: boolean };
 }

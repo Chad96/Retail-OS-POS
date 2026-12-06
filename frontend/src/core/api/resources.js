@@ -1462,3 +1462,39 @@ export const sendOfflineSale = (record) =>
       cashTenderedCents: record.cashTenderedCents,
     },
   });
+
+/**
+ * A manager's review of offline sales the server flagged (Phase 9c).
+ *
+ * @typedef {{ kind: 'price_changed', variantId: string, description: string, soldCents: number, currentCents: number }
+ *   | { kind: 'rate_changed', variantId: string, description: string, soldBps: number, currentBps: number }
+ *   | { kind: 'no_longer_for_sale', variantId: string, description: string }
+ *   | { kind: 'stock_recount', variantId: string, description: string, quantityAfter: number }} OfflineConflict
+ * @typedef {{
+ *   saleId: string, invoiceNumber: string, branchId: string, branchName: string, cashierName: string,
+ *   totalCents: number, soldAt: string, syncedAt: string, deviceId: string, localRef: string,
+ *   status: 'synced' | 'needs_review' | 'reviewed', conflicts: OfflineConflict[],
+ *   reviewedByName: string, reviewedAt: string | null, reviewNote: string | null,
+ * }} OfflineReviewItem
+ * @typedef {{ items: OfflineReviewItem[], total: number, awaitingReview: number }} OfflineReviewList
+ */
+
+/**
+ * @param {{ status?: 'needs_review' | 'reviewed' | 'all', branchId?: string, page?: number, pageSize?: number }} [params]
+ * @returns {Promise<OfflineReviewList>}
+ */
+export const listOfflineReview = (params = {}) =>
+  apiRequest(
+    `/v1/offline/review?${query({ ...params, page: params.page?.toString(), pageSize: params.pageSize?.toString() })}`,
+    {
+      business: true,
+    },
+  );
+
+/** @param {string} saleId @param {{ note?: string }} body */
+export const reviewOfflineSale = (saleId, body) =>
+  apiRequest(`/v1/offline/sales/${encodeURIComponent(saleId)}/review`, {
+    method: 'POST',
+    business: true,
+    json: body,
+  });

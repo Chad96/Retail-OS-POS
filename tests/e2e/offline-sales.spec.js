@@ -199,6 +199,70 @@ test.describe('offline cash sales', () => {
     expect(sales.items).toHaveLength(1);
   });
 
+  test('a sale caught mid-send by a crash is recovered and recorded once', async ({
+    page,
+    context,
+    isMobile,
+  }) => {
+    const owner = await provisionOwner('offline-crash');
+    await makeProduct(owner, 'Rooibos Tea', { barcode: '6001234567892' });
+    await asOwner(owner, 'PUT', '/v1/offline/settings', { enabled: true, maxAgeDays: 7 });
+    await goOfflineAtTheTill(page, context, owner);
+    await sellOneForCash(page, isMobile, '6001234567892');
+
+    // The worst moment: the server received the sale, but the browser died before it heard
+    // back. The device still shows it as being sent.
+    const name = dbName(owner, owner.businessId);
+    const record = (await readLocal(page, name)).queue[0];
+    const branch = (await asOwner(owner, 'GET', '/v1/branches'))[0];
+    const sent = await asOwner(owner, 'POST', '/v1/offline/sales', {
+      idempotencyKey: record.idempotencyKey,
+      branchId: record.branchId,
+      snapshotId: record.snapshotId,
+      soldAt: record.soldAt,
+      deviceId: record.deviceId,
+      localRef: record.localRef,
+      items: record.items,
+      cashTenderedCents: record.cashTenderedCents,
+    });
+    expect(sent.replayed).toBe(false);
+    await page.evaluate(
+      (dbNameArg) =>
+        new Promise((resolve, reject) => {
+          const request = indexedDB.open(dbNameArg);
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const db = request.result;
+            const tx = db.transaction('queue', 'readwrite');
+            const store = tx.objectStore('queue');
+            store.getAll().onsuccess = (event) => {
+              for (const row of event.target.result) store.put({ ...row, status: 'SYNCING' });
+            };
+            tx.oncomplete = () => {
+              db.close();
+              resolve(true);
+            };
+          };
+        }),
+      name,
+    );
+
+    // The connection is back and the page is reloaded (the browser restarted).
+    await context.setOffline(false);
+    await page.reload();
+    await expect(page.locator('.sync-indicator').first()).toBeHidden({ timeout: 30_000 });
+
+    // It was sent again with the same key: the server answered with the sale it already had.
+    const sales = await asOwner(owner, 'GET', `/v1/sales?branchId=${branch.id}&pageSize=100`);
+    expect(sales.items).toHaveLength(1);
+    expect(sales.items[0].invoiceNumber).toBe(sent.invoiceNumber);
+    const stock = await asOwner(owner, 'GET', `/v1/stock?branchId=${branch.id}`);
+    expect(stock.items[0].quantity).toBe(19);
+    const after = (await readLocal(page, name)).queue[0];
+    expect(after.status).toBe('SYNCED');
+    expect(after.result.invoiceNumber).toBe(sent.invoiceNumber);
+  });
+
   test('says plainly when the till is offline but cannot sell offline', async ({
     page,
     context,

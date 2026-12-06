@@ -99,6 +99,8 @@ Reports (`public.sales_report`) are a function, not a table: it reads the immuta
 
 Phase 9a adds `business_settings` (offline selling switch, read by people who sell, written only through `public.set_offline_settings` which needs `business.manage` and audits), and the immutable, browser-unreadable `catalogue_snapshots` and `catalogue_snapshot_data` written by `public.take_catalogue_snapshot` (see [offline.md](../architecture/offline.md)). Phase 9b adds `public.offline_sales` (one row per offline sale: device, local reference, snapshot, sold-at time, conflicts and review status; never deleted, only its review columns may change; readable with `sales.view` at the branch) and `public.create_offline_sale`, and re-declares `public.create_sale` so it can price from a verified snapshot (the override is a transaction-local setting set only by `create_offline_sale`).
 
+Phase 9c adds the `offline.review` permission (owners and managers) and `public.list_offline_sales` / `public.review_offline_sale`: both service-role only, both re-check the permission and branch access, and a review only fills `offline_sales`' review columns (status, reviewed by, reviewed at, note) and writes an audit entry.
+
 `authenticated` and `anon` have **no insert, update or delete privileges anywhere**. All writes use the backend's service role.
 
 ## Row Level Security

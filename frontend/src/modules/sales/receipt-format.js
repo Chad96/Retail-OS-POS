@@ -178,6 +178,7 @@ export function buildReceipt(sale) {
     invoiceNumber: sale.invoiceNumber,
     when: formatReceiptTime(sale.createdAt, sale.receipt.timezone),
     cashier: sale.cashierName,
+    customer: sale.customer ? sale.customer.name : null,
     lines,
     totals,
     vat,

@@ -22,6 +22,8 @@ import './pos.css';
  *   onPark: () => void,
  *   onShowParked: () => void,
  *   onRegister: () => void,
+ *   canPickCustomer?: boolean,
+ *   onCustomer?: () => void,
  *   onLineDiscount: (item: import('./cart-store.js').CartItem, grossCents: number) => void,
  *   onSaleDiscount: (netCents: number) => void,
  * }} options
@@ -35,6 +37,8 @@ export function createCartPanel({
   onPark,
   onShowParked,
   onRegister,
+  canPickCustomer = false,
+  onCustomer = () => {},
   onLineDiscount,
   onSaleDiscount,
 }) {
@@ -46,6 +50,24 @@ export function createCartPanel({
   // inside the panel, so unlike a toast it never covers the buttons beneath it.
   const banner = h('p', { class: 'pos__banner', role: 'status', hidden: true });
   const list = h('ul', { class: 'cart-lines', 'aria-label': 'Items in this sale' });
+  // Optional: a walk-in sale has no customer.
+  const customerName = h('span', { class: 'pos__customer-name' });
+  const customerButton = createButton({
+    label: 'Add customer',
+    size: 'sm',
+    variant: 'ghost',
+    icon: 'user-plus',
+    onClick: onCustomer,
+  });
+  const customerRow = h('div', { class: 'pos__customer' }, customerName, customerButton);
+  customerRow.hidden = !canPickCustomer;
+  const renderCustomer = () => {
+    const selected = cart.customer;
+    customerName.textContent = selected ? `Customer: ${selected.name}` : 'Walk-in customer';
+    customerButton
+      .querySelector('.btn__label')
+      ?.replaceChildren(selected ? 'Change customer' : 'Add customer');
+  };
   const empty = createEmptyState({
     icon: 'shopping-cart',
     title: 'Cart is empty',
@@ -235,6 +257,7 @@ export function createCartPanel({
   }
 
   function render() {
+    renderCustomer();
     const priced = cart.priced();
     const ids = new Set(priced.lines.map((l) => l.item.variantId));
 
@@ -301,6 +324,7 @@ export function createCartPanel({
       count,
     ),
     banner,
+    customerRow,
     itemsRegion,
     h(
       'div',

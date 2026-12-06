@@ -50,6 +50,7 @@ export function createReceipt(sale, { width = '80mm' } = {}) {
       row('Invoice', r.invoiceNumber),
       row('Date', r.when),
       r.cashier ? row('Served by', r.cashier) : null,
+      r.customer ? row('Customer', r.customer) : null,
     ),
     h(
       'ul',

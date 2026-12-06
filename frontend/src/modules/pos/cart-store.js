@@ -35,6 +35,8 @@ export function createCartStore() {
   const items = new Map();
   /** @type {SaleDiscount | null} */
   let saleDiscount = null;
+  /** Who the sale is for, if anyone: a walk-in sale has no customer. @type {{ id: string, name: string } | null} */
+  let customer = null;
   /** @type {Set<() => void>} */
   const listeners = new Set();
   /** A note about something the store changed by itself, shown once. */
@@ -147,6 +149,12 @@ export function createCartStore() {
     clear() {
       items.clear();
       saleDiscount = null;
+      customer = null;
+      emit();
+    },
+
+    setCustomer(/** @type {{ id: string, name: string } | null} */ next) {
+      customer = next;
       emit();
     },
 
@@ -185,6 +193,10 @@ export function createCartStore() {
 
     get saleDiscount() {
       return saleDiscount;
+    },
+
+    get customer() {
+      return customer;
     },
 
     /** Number of lines in the basket. */

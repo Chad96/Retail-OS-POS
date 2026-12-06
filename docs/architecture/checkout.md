@@ -76,7 +76,7 @@ A receipt is rendered from the **stored sale**, never from what the till remembe
 
 ### Tax invoice wording (needs professional review)
 
-A business **with a VAT number** gets a "Tax invoice"; one **without** gets a plain "Receipt". SARS allows an *abridged* tax invoice up to R5 000; above that a *full* tax invoice must also name the customer (name, address, VAT number). RetailOS does not capture customers until Phase 7, so above the limit the receipt is headed "Sales receipt" and says it is not a full tax invoice, rather than claiming a status it cannot back up. The limit is one constant (`ABRIDGED_INVOICE_LIMIT_CENTS`) in `receipt-format.js`, to be confirmed against current SARS guidance and reviewed by a tax professional before commercial use (master spec, section 11).
+A business **with a VAT number** gets a "Tax invoice"; one **without** gets a plain "Receipt". SARS allows an *abridged* tax invoice up to R5 000; above that a *full* tax invoice must also name the customer (name, address, VAT number). Customers are optional (Phase 7; see [customers.md](customers.md)) and the receipt shows the customer's name when there is one, but the till does not yet capture the VAT number and address a full invoice needs, so above the limit the receipt is headed "Sales receipt" and says it is not a full tax invoice, rather than claiming a status it cannot back up. The limit is one constant (`ABRIDGED_INVOICE_LIMIT_CENTS`) in `receipt-format.js`, to be confirmed against current SARS guidance and reviewed by a tax professional before commercial use (master spec, section 11).
 
 ## Sales history (4b)
 

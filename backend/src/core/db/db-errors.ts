@@ -58,6 +58,7 @@ const UNIQUE_MESSAGES: Array<[indexName: string, message: string]> = [
   ['tax_categories_business_name', 'A VAT category with that name already exists'],
   ['categories_business_name', 'A category with that name already exists'],
   ['branches_business_id_code', 'Another branch already uses this code'],
+  ['customers_phone_key', 'Another customer already has that phone number'],
 ];
 
 export function friendlyUniqueMessage(databaseMessage: string | undefined): string {

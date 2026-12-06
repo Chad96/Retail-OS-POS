@@ -14,6 +14,7 @@ import { createCartPanel } from './cart-panel.js';
 import { createCartStore } from './cart-store.js';
 import { createCatalogue } from './catalogue.js';
 import { openDiscountDialog } from './discount-dialog.js';
+import { openCustomerPickerDialog } from '../customers/customer-picker-dialog.js';
 import { openCloseShiftDialog } from '../registers/close-shift-dialog.js';
 import { openOpenShiftDialog } from '../registers/open-shift-dialog.js';
 import { openParkDialog, openParkedSalesDialog } from './parked-dialog.js';
@@ -224,6 +225,13 @@ export default {
         return shiftState.shift && name ? `${name} - ${shiftState.shift.register.name}` : name;
       },
       onCharge: () => void charge(),
+      canPickCustomer: workspace.can('customers.view'),
+      onCustomer: () =>
+        void openCustomerPickerDialog({
+          canCreate: workspace.can('customers.create'),
+          onPick: (customer) => cart.setCustomer(customer),
+          ...(cart.customer ? { onClear: () => cart.setCustomer(null) } : {}),
+        }),
       onPark: () => {
         const branch = activeBranch();
         if (!branch || cart.size === 0) return;

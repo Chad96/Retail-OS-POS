@@ -87,6 +87,7 @@ import { apiDownload, apiRequest } from './client.js';
  *   totalCents: number, paidOutCents: number, reason: string, processedByName: string | null,
  * }} SaleRefund
  * @typedef {SaleSummary & {
+ *   customer: { id: string, name: string, anonymised: boolean } | null,
  *   refunds: SaleRefund[], refundableCardCents: number,
  *   receipt: {
  *     businessName: string, vatNumber: string | null, branchAddress: string | null,
@@ -645,6 +646,7 @@ export const lookupVariant = async (code) => {
  *   discount?: { type: 'percent' | 'amount', value: number, reason?: string },
  *   payments: Array<{ method: 'cash', tenderedCents: number } | { method: 'card', amountCents: number, reference: string }>,
  *   note?: string,
+ *   customerId?: string,
  * }} body
  * @returns {Promise<SaleResult>}
  */
@@ -1170,4 +1172,72 @@ export const getPurchaseHistory = (variantId, options = {}) => {
     if (value !== undefined) params.set(name, String(value));
   }
   return apiRequest(`/v1/variants/${variantId}/purchases?${params}`, { business: true });
+};
+
+// ---- Customers (Phase 7a) ------------------------------------------------------------
+
+/**
+ * @typedef {{
+ *   id: string, name: string, phone: string | null, isActive: boolean, anonymised: boolean,
+ *   createdAt: string,
+ * }} Customer
+ * @typedef {{ visits: number, spentCents: number, refundedCents: number, lastVisitAt: string | null }} CustomerSummary
+ * @typedef {Customer & {
+ *   version: number, email: string | null, vatNumber: string | null, address: string | null,
+ *   notes: string | null, marketingConsent: boolean, marketingConsentAt: string | null,
+ *   summary: CustomerSummary | null,
+ * }} CustomerDetail
+ * @typedef {{ items: Customer[], total: number, page: number, pageSize: number }} CustomerList
+ * @typedef {{
+ *   saleId: string, invoiceNumber: string, branch: { id: string, name: string },
+ *   createdAt: string, itemCount: number, totalCents: number,
+ * }} CustomerPurchase
+ * @typedef {{ items: CustomerPurchase[], total: number, page: number, pageSize: number }} CustomerHistory
+ */
+
+/** @param {{ query?: string, status?: 'active' | 'archived' | 'all', page?: number, pageSize?: number }} [options] @returns {Promise<CustomerList>} */
+export const listCustomers = (options = {}) => {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(options)) {
+    if (value !== undefined && value !== '') params.set(name, String(value));
+  }
+  return apiRequest(`/v1/customers?${params}`, { business: true });
+};
+
+/** Details, notes and spend only come back for people who may manage customers. @param {string} customerId @returns {Promise<CustomerDetail>} */
+export const getCustomer = (customerId) =>
+  apiRequest(`/v1/customers/${customerId}`, { business: true });
+
+/**
+ * Only a name is needed. A cashier can send name, phone and marketing consent; the rest
+ * is for owners and managers.
+ *
+ * @param {{ name: string, phone?: string, email?: string, vatNumber?: string, address?: string, notes?: string, marketingConsent?: boolean }} body
+ * @returns {Promise<CustomerDetail>}
+ */
+export const createCustomer = (body) =>
+  apiRequest('/v1/customers', { method: 'POST', business: true, json: body });
+
+/**
+ * `version` is the one you loaded, so two people cannot overwrite each other. A field set
+ * to null is cleared.
+ *
+ * @param {string} customerId
+ * @param {{ version: number } & Partial<{ name: string, phone: string | null, email: string | null, vatNumber: string | null, address: string | null, notes: string | null, marketingConsent: boolean, isActive: boolean }>} body
+ * @returns {Promise<CustomerDetail>}
+ */
+export const updateCustomer = (customerId, body) =>
+  apiRequest(`/v1/customers/${customerId}`, { method: 'PUT', business: true, json: body });
+
+/** Blanks every personal field (POPIA erasure). Sales and totals stay. @param {string} customerId @returns {Promise<CustomerDetail>} */
+export const anonymiseCustomer = (customerId) =>
+  apiRequest(`/v1/customers/${customerId}/anonymise`, { method: 'POST', business: true });
+
+/** @param {string} customerId @param {{ page?: number, pageSize?: number }} [options] @returns {Promise<CustomerHistory>} */
+export const getCustomerPurchases = (customerId, options = {}) => {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(options)) {
+    if (value !== undefined) params.set(name, String(value));
+  }
+  return apiRequest(`/v1/customers/${customerId}/purchases?${params}`, { business: true });
 };

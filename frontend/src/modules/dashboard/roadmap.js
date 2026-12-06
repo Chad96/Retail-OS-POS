@@ -34,8 +34,7 @@ export const ROADMAP = [
   {
     phase: 7,
     title: 'Customers & loyalty',
-    detail: 'Profiles, history, rewards',
-    badge: 'Up next',
+    detail: 'Customer profiles and history done; loyalty points and rewards are next',
   },
   { phase: 8, title: 'Reports', detail: 'Sales, profit, stock and VAT reporting' },
   { phase: 9, title: 'Offline sync', detail: 'Offline sales queue and reconciliation' },

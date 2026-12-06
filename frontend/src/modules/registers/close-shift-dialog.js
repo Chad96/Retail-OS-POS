@@ -26,11 +26,12 @@ export function describeVariance(/** @type {number} */ varianceCents) {
  * @param {{
  *   shift: import('../../core/api/resources.js').Shift,
  *   someoneElses?: boolean,
+ *   offline?: import('../../core/offline/offline-service.js').OfflineService,
  *   onClosed: (result: import('../../core/api/resources.js').CloseShiftResult) => void,
  * }} options
  * @returns {Promise<string>}
  */
-export function openCloseShiftDialog({ shift, someoneElses = false, onClosed }) {
+export function openCloseShiftDialog({ shift, someoneElses = false, offline, onClosed }) {
   const formId = uniqueId('close-shift-form');
   const alertSlot = h('div', { 'aria-live': 'polite' });
 
@@ -59,6 +60,32 @@ export function openCloseShiftDialog({ shift, someoneElses = false, onClosed }) 
     icon: 'wallet',
   });
   submit.setAttribute('form', formId);
+
+  // Sales made offline on this device are not in the drawer total until they are sent, so
+  // closing now would show a false difference. Ask for them to be sent first.
+  const unsentSlot = h('div', { 'aria-live': 'polite' });
+  const unsubscribeOffline = offline?.subscribe(showUnsent);
+  function showUnsent() {
+    const unsent = offline?.getState().queue.unsynced ?? 0;
+    submit.disabled = unsent > 0;
+    unsentSlot.replaceChildren(
+      ...(unsent > 0
+        ? [
+            createAlert({
+              tone: 'warning',
+              title: 'Send your offline sales first',
+              message: `${unsent} ${unsent === 1 ? 'sale' : 'sales'} made offline on this device ${unsent === 1 ? 'has' : 'have'} not reached the server, so ${unsent === 1 ? 'it is' : 'they are'} not in the drawer total yet. Close the register after ${unsent === 1 ? 'it has' : 'they have'} been sent.`,
+            }),
+            createButton({
+              label: 'Send now',
+              size: 'sm',
+              icon: 'refresh-cw',
+              onClick: () => void offline?.syncNow(),
+            }),
+          ]
+        : []),
+    );
+  }
 
   const form = h(
     'form',
@@ -105,6 +132,7 @@ export function openCloseShiftDialog({ shift, someoneElses = false, onClosed }) 
       { class: 'text-muted' },
       `${shift.register.name} opened ${new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(shift.openedAt))} with ${formatMoney(shift.openingFloatCents)}.`,
     ),
+    unsentSlot,
     alertSlot,
     counted.el,
     reasonSlot,
@@ -117,7 +145,9 @@ export function openCloseShiftDialog({ shift, someoneElses = false, onClosed }) 
     content: form,
     footer: [createButton({ label: 'Cancel', onClick: () => modal.close('cancel') }), submit],
     initialFocus: counted.input,
+    onClose: () => unsubscribeOffline?.(),
   });
+  showUnsent();
 
   /** @param {import('../../core/api/resources.js').CloseShiftResult} result */
   function showResult(result) {

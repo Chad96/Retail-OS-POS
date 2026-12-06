@@ -206,6 +206,11 @@ export function createOfflineSection({ workspace, offline }) {
               onClick: () => void offline.requestPersistence(),
             })
           : null,
+        createButton({
+          label: 'Offline sales on this device',
+          href: '/offline-sales',
+          variant: 'ghost',
+        }),
         state.info
           ? createButton({
               label: 'Remove from this device',

@@ -4,6 +4,7 @@ import { createBrand } from '../components/brand.js';
 import { createBranchSwitcher } from '../components/branch-switcher.js';
 import { createSkipLink } from '../components/skip-link.js';
 import { createStatusIndicator } from '../components/status-indicator.js';
+import { createSyncIndicator } from '../components/sync-indicator.js';
 import { createThemeMenu } from '../components/theme-menu.js';
 import { createUserMenu } from '../components/user-menu.js';
 import './pos-layout.css';
@@ -17,11 +18,13 @@ import './pos-layout.css';
  */
 export function createPosLayout({ router, services }) {
   const statusIndicator = createStatusIndicator(services.status);
+  const syncIndicator = createSyncIndicator(services.offline);
   const branchSwitcher = createBranchSwitcher(services.workspace);
   const themeMenu = createThemeMenu(services.theme);
   const userMenu = createUserMenu({
     auth: services.auth,
     workspace: services.workspace,
+    offline: services.offline,
     router,
   });
   const outlet = h('main', { class: 'pos-outlet', id: 'main', tabindex: '-1' });
@@ -45,6 +48,7 @@ export function createPosLayout({ router, services }) {
       h(
         'div',
         { class: 'pos-topbar__actions' },
+        syncIndicator.el,
         statusIndicator.el,
         branchSwitcher.el,
         themeMenu.el,
@@ -59,6 +63,7 @@ export function createPosLayout({ router, services }) {
     outlet,
     update() {},
     destroy() {
+      syncIndicator.destroy();
       statusIndicator.destroy();
       branchSwitcher.destroy();
       themeMenu.destroy();

@@ -1,0 +1,18 @@
+.offline-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.offline-actions-cell {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.offline-note {
+  margin: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+}

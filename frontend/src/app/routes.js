@@ -267,6 +267,14 @@ const productionRoutes = [
     load: () => import('../modules/purchases/receipt.page.js'),
   },
   {
+    path: '/offline-sales',
+    name: 'offline-sales',
+    title: 'Offline sales',
+    layout: 'app',
+    permission: 'sales.create',
+    load: () => import('../modules/offline/offline-sales.page.js'),
+  },
+  {
     path: '/reports',
     name: 'reports',
     title: 'Reports',

@@ -38,7 +38,7 @@ const when = new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 
  */
 export default {
   render(outlet, ctx) {
-    const { workspace } = ctx.services;
+    const { workspace, offline } = ctx.services;
     const canManage = workspace.can('registers.manage');
     const canOperate = workspace.can('shifts.operate');
 
@@ -114,6 +114,7 @@ export default {
               onClick: () =>
                 void openCloseShiftDialog({
                   shift,
+                  offline,
                   onClosed: () => void refresh(),
                 }),
             }),
@@ -324,6 +325,7 @@ export default {
       void openCloseShiftDialog({
         shift: stubShift(register, openShift, branch),
         someoneElses: true,
+        offline,
         onClosed: () => void refresh(),
       });
     }

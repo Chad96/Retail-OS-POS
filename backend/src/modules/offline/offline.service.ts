@@ -3,6 +3,8 @@ import type { BusinessContext } from '../../core/auth/auth.types.js';
 import { throwIfError } from '../../core/db/db-errors.js';
 import type {
   CatalogueSnapshotDto,
+  OfflineSaleBody,
+  OfflineSaleResultDto,
   OfflineSettingsBody,
   OfflineSettingsDto,
 } from './offline.schema.js';
@@ -51,4 +53,45 @@ export async function takeCatalogueSnapshot(
   });
   throwIfError(error);
   return data as CatalogueSnapshotDto;
+}
+
+/**
+ * Records an offline sale. The database verifies the snapshot, prices the sale from it with
+ * the same rules as any sale, assigns the invoice number, and notes any differences from
+ * today's prices, VAT, availability and stock for a manager to review.
+ */
+export async function createOfflineSale(
+  service: SupabaseClient,
+  actorUserId: string,
+  business: BusinessContext,
+  body: OfflineSaleBody,
+): Promise<OfflineSaleResultDto> {
+  const { data, error } = await service.rpc('create_offline_sale', {
+    p_actor: actorUserId,
+    p_business_id: business.businessId,
+    p_branch_id: body.branchId,
+    p_key: body.idempotencyKey,
+    p_snapshot_id: body.snapshotId,
+    p_sold_at: body.soldAt,
+    p_device_id: body.deviceId,
+    p_local_ref: body.localRef,
+    p_items: body.items,
+    p_cash_tendered_cents: body.cashTenderedCents,
+  });
+  throwIfError(error);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- built by our own function; converted below
+  const r = data as any;
+  return {
+    saleId: r.saleId,
+    invoiceNumber: r.invoiceNumber,
+    totalCents: Number(r.totalCents),
+    vatCents: Number(r.vatCents),
+    roundingCents: Number(r.roundingCents),
+    amountDueCents: Number(r.amountDueCents),
+    changeCents: Number(r.changeCents),
+    replayed: Boolean(r.replayed),
+    status: r.status,
+    conflicts: r.conflicts ?? [],
+    soldAt: r.soldAt,
+  };
 }

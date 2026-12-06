@@ -8,6 +8,7 @@ import { createBranchSwitcher } from '../components/branch-switcher.js';
 import { createNavigation } from '../components/navigation.js';
 import { createSkipLink } from '../components/skip-link.js';
 import { createStatusIndicator } from '../components/status-indicator.js';
+import { createSyncIndicator } from '../components/sync-indicator.js';
 import { createThemeMenu } from '../components/theme-menu.js';
 import { createUserMenu } from '../components/user-menu.js';
 import { routes } from '../routes.js';
@@ -104,11 +105,13 @@ export function createAppLayout({ router, services }) {
 
   const breadcrumb = h('nav', { class: 'topbar__breadcrumb', 'aria-label': 'Breadcrumb' });
   const statusIndicator = createStatusIndicator(services.status);
+  const syncIndicator = createSyncIndicator(services.offline);
   const branchSwitcher = createBranchSwitcher(services.workspace);
   const themeMenu = createThemeMenu(services.theme);
   const userMenu = createUserMenu({
     auth: services.auth,
     workspace: services.workspace,
+    offline: services.offline,
     router,
   });
 
@@ -121,6 +124,7 @@ export function createAppLayout({ router, services }) {
     h(
       'div',
       { class: 'topbar__actions' },
+      syncIndicator.el,
       statusIndicator.el,
       branchSwitcher.el,
       themeMenu.el,
@@ -171,6 +175,7 @@ export function createAppLayout({ router, services }) {
       sidebarNav.destroy();
       mobileNav.destroy();
       mobileDrawer.destroy();
+      syncIndicator.destroy();
       statusIndicator.destroy();
       branchSwitcher.destroy();
       themeMenu.destroy();

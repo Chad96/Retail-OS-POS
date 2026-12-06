@@ -616,3 +616,12 @@
   flex: none;
   gap: var(--space-1);
 }
+
+/* Offline mode: only what can be done without a connection stays on screen. */
+.pos--offline [data-online-only] {
+  display: none !important;
+}
+
+.pos__banner--offline {
+  border-color: var(--color-warning, currentColor);
+}

@@ -1,8 +1,9 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { requireBusiness, requireUser, type AuthGuards } from '../../core/auth/auth-guards.js';
 import type { AppContext } from '../../core/context.js';
-import { offlineSettingsBody } from './offline.schema.js';
+import { offlineSaleBody, offlineSettingsBody } from './offline.schema.js';
 import {
+  createOfflineSale,
   getOfflineSettings,
   setOfflineSettings,
   takeCatalogueSnapshot,
@@ -44,6 +45,22 @@ export async function offlineRoutes(
         requireBusiness(request),
       );
       return reply.header('cache-control', 'no-store').send(snapshot);
+    },
+  );
+
+  // An offline cash sale arriving from a till that was disconnected. Priced by the server.
+  app.post(
+    '/offline/sales',
+    { preHandler: guards.authorize('sales.create') },
+    async (request: FastifyRequest, reply) => {
+      const body = offlineSaleBody.parse(request.body);
+      const result = await createOfflineSale(
+        service(),
+        requireUser(request).id,
+        requireBusiness(request),
+        body,
+      );
+      return reply.status(result.replayed ? 200 : 201).send(result);
     },
   );
 }

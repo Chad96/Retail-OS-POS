@@ -288,3 +288,60 @@ describe('taking a parked sale back', () => {
     expect(cart.lines[0]?.available).toBeNull();
   });
 });
+
+describe('a customer and a loyalty reward on the basket', () => {
+  const reward = { id: 'r1', name: 'R10 off', pointsCost: 100, discountCents: 1000 };
+
+  it('has no customer by default, and forgets them when the sale is cleared', () => {
+    const cart = createCartStore();
+    expect(cart.customer).toBeNull();
+    cart.setCustomer({ id: 'c1', name: 'Thandi' });
+    expect(cart.customer).toMatchObject({ id: 'c1', name: 'Thandi' });
+    cart.clear();
+    expect(cart.customer).toBeNull();
+  });
+
+  it('shows a reward as the sale discount, but never sends the discount to the server', () => {
+    const cart = createCartStore();
+    cart.add(tea, 2); // R99.98
+    cart.setCustomer({ id: 'c1', name: 'Thandi', loyaltyEnrolled: true, loyaltyPoints: 150 });
+    cart.setReward(reward);
+    expect(cart.reward).toEqual(reward);
+    expect(cart.priced().discountCents).toBe(1000);
+    expect(cart.priced().totalCents).toBe(8998);
+    // The request carries WHAT is sold; the server works the reward's discount out itself.
+    expect(cart.toRequest().discount).toBeUndefined();
+    cart.setReward(null);
+    expect(cart.priced().discountCents).toBe(0);
+  });
+
+  it('drops the reward when another discount is chosen, or the customer changes', () => {
+    const cart = createCartStore();
+    cart.add(tea, 2);
+    cart.setCustomer({ id: 'c1', name: 'Thandi', loyaltyEnrolled: true, loyaltyPoints: 150 });
+    cart.setReward(reward);
+    cart.setSaleDiscount({ type: 'amount', value: 500, reason: 'Loyal' });
+    expect(cart.reward).toBeNull();
+    expect(cart.toRequest().discount).toMatchObject({ type: 'amount', value: 500 });
+
+    cart.setReward(reward);
+    cart.setLineDiscount('v-tea', { type: 'percent', value: 5 });
+    expect(cart.reward).toBeNull();
+    expect(cart.saleDiscount).toBeNull();
+
+    cart.setLineDiscount('v-tea', null);
+    cart.setReward(reward);
+    cart.setCustomer({ id: 'c2', name: 'Pieter', loyaltyEnrolled: true, loyaltyPoints: 400 });
+    expect(cart.reward).toBeNull();
+    expect(cart.priced().discountCents).toBe(0);
+  });
+
+  it('removes a reward worth more than the sale, and says so', () => {
+    const cart = createCartStore();
+    cart.add(tea, 2);
+    cart.setReward({ ...reward, discountCents: 50_000 });
+    expect(cart.reward).toBeNull();
+    expect(cart.takeNotice()).toMatch(/reward was removed/);
+    expect(cart.priced().totalCents).toBe(9998);
+  });
+});

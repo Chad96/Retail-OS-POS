@@ -16,6 +16,8 @@ export interface CustomerRow {
   marketing_consent: boolean;
   marketing_consent_at: string | null;
   anonymised_at: string | null;
+  loyalty_enrolled_at: string | null;
+  loyalty_points: number;
   version: number;
   created_at: string;
 }
@@ -29,7 +31,7 @@ export interface CustomerDetailsRow {
 }
 
 const COLUMNS =
-  'id, name, phone, is_active, marketing_consent, marketing_consent_at, anonymised_at, version, created_at';
+  'id, name, phone, is_active, marketing_consent, marketing_consent_at, anonymised_at, loyalty_enrolled_at, loyalty_points, version, created_at';
 const DETAIL_COLUMNS = 'customer_id, email, vat_number, address, notes';
 
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -224,6 +226,9 @@ export async function anonymiseCustomer(
       marketing_consent: false,
       marketing_consent_at: null,
       marketing_consent_by: null,
+      loyalty_enrolled_at: null,
+      loyalty_enrolled_by: null,
+      loyalty_points: 0,
       anonymised_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     })

@@ -601,3 +601,18 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.pos__loyalty {
+  background: var(--color-surface-sunken, transparent);
+}
+
+.pos__loyalty-text {
+  min-width: 0;
+  font-weight: var(--weight-medium);
+}
+
+.pos__loyalty-actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}

@@ -84,6 +84,9 @@ export interface CustomerDto {
   phone: string | null;
   isActive: boolean;
   anonymised: boolean;
+  /** In the loyalty programme (joined with their consent). */
+  loyaltyEnrolled: boolean;
+  loyaltyPoints: number;
   createdAt: string;
 }
 

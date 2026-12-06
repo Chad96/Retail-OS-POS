@@ -177,18 +177,25 @@ export default {
         description: canManage
           ? 'People you have chosen to remember. A sale never needs one.'
           : 'Find or add a customer. A sale never needs one.',
-        actions: canCreate
-          ? createButton({
-              label: 'Add customer',
-              icon: 'plus',
-              variant: 'primary',
-              onClick: () =>
-                void openCustomerDialog({
-                  canManage,
-                  onSaved: (customer) => void ctx.router.navigate(`/customers/${customer.id}`),
-                }),
-            })
-          : null,
+        actions: h(
+          'div',
+          { class: 'row-actions' },
+          workspace.can('loyalty.manage')
+            ? createButton({ label: 'Loyalty programme', icon: 'gift', href: '/customers/loyalty' })
+            : null,
+          canCreate
+            ? createButton({
+                label: 'Add customer',
+                icon: 'plus',
+                variant: 'primary',
+                onClick: () =>
+                  void openCustomerDialog({
+                    canManage,
+                    onSaved: (customer) => void ctx.router.navigate(`/customers/${customer.id}`),
+                  }),
+              })
+            : null,
+        ),
       }),
       h('div', { class: 'toolbar toolbar--two' }, search.el, statusFilter.el),
       h('div', { class: 'suppliers-content' }, table.el, pagination.el),

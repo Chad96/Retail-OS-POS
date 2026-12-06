@@ -83,8 +83,30 @@ export const createSaleBody = z
     note: z.string().trim().max(500).optional(),
     /** Optional: who the sale was for. A walk-in sale has no customer. */
     customerId: z.uuid().optional(),
+    /**
+     * A loyalty reward to redeem on this sale. The server works out the discount from the
+     * reward; it cannot be combined with any other discount.
+     */
+    rewardId: z.uuid().optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((body, context) => {
+    if (body.rewardId === undefined) return;
+    if (body.customerId === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['rewardId'],
+        message: 'Choose a customer to redeem a reward',
+      });
+    }
+    if (body.discount !== undefined || body.items.some((item) => item.discount !== undefined)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['rewardId'],
+        message: 'A reward cannot be combined with another discount',
+      });
+    }
+  });
 
 /** A calendar day, `YYYY-MM-DD`, in the business's own time zone. */
 const calendarDay = z
@@ -124,6 +146,8 @@ export interface SaleResultDto {
   negativeStock: Array<{ variantId: string; description: string; quantityAfter: number }>;
   /** True when this exact sale had already been recorded and nothing more was done. */
   replayed: boolean;
+  /** Points earned and spent, when the customer is in the loyalty programme. */
+  loyalty: { earned: number; redeemed: number; balance: number } | null;
 }
 
 export interface SaleSummaryDto {
@@ -209,6 +233,13 @@ export interface SaleRefundDto {
 export interface SaleDetailDto extends SaleSummaryDto {
   /** Who the sale was for; null for a walk-in sale (or when the caller may not see customers). */
   customer: { id: string; name: string; anonymised: boolean } | null;
+  /** Points this sale earned and spent; null when it had none. */
+  loyalty: {
+    earned: number;
+    redeemed: number;
+    rewardName: string | null;
+    balance: number | null;
+  } | null;
   receipt: ReceiptHeaderDto;
   refunds: SaleRefundDto[];
   /** Card money that can still go back to a card (paid by card, less card refunds so far). */

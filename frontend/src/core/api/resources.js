@@ -60,6 +60,7 @@ import { apiDownload, apiRequest } from './client.js';
  *   amountDueCents: number, changeCents: number,
  *   negativeStock: Array<{ variantId: string, description: string, quantityAfter: number }>,
  *   replayed: boolean,
+ *   loyalty: { earned: number, redeemed: number, balance: number } | null,
  * }} SaleResult
  * @typedef {{
  *   id: string, invoiceNumber: string, branch: { id: string, name: string },
@@ -88,6 +89,7 @@ import { apiDownload, apiRequest } from './client.js';
  * }} SaleRefund
  * @typedef {SaleSummary & {
  *   customer: { id: string, name: string, anonymised: boolean } | null,
+ *   loyalty: { earned: number, redeemed: number, rewardName: string | null, balance: number | null } | null,
  *   refunds: SaleRefund[], refundableCardCents: number,
  *   receipt: {
  *     businessName: string, vatNumber: string | null, branchAddress: string | null,
@@ -647,6 +649,7 @@ export const lookupVariant = async (code) => {
  *   payments: Array<{ method: 'cash', tenderedCents: number } | { method: 'card', amountCents: number, reference: string }>,
  *   note?: string,
  *   customerId?: string,
+ *   rewardId?: string,
  * }} body
  * @returns {Promise<SaleResult>}
  */
@@ -1179,7 +1182,7 @@ export const getPurchaseHistory = (variantId, options = {}) => {
 /**
  * @typedef {{
  *   id: string, name: string, phone: string | null, isActive: boolean, anonymised: boolean,
- *   createdAt: string,
+ *   loyaltyEnrolled: boolean, loyaltyPoints: number, createdAt: string,
  * }} Customer
  * @typedef {{ visits: number, spentCents: number, refundedCents: number, lastVisitAt: string | null }} CustomerSummary
  * @typedef {Customer & {
@@ -1240,4 +1243,60 @@ export const getCustomerPurchases = (customerId, options = {}) => {
     if (value !== undefined) params.set(name, String(value));
   }
   return apiRequest(`/v1/customers/${customerId}/purchases?${params}`, { business: true });
+};
+
+// ---- Loyalty (Phase 7b) --------------------------------------------------------------
+
+/**
+ * @typedef {{ id: string, name: string, pointsCost: number, discountCents: number, isActive: boolean }} LoyaltyReward
+ * @typedef {{ enabled: boolean, pointsPerRand: number, rewards: LoyaltyReward[] }} Loyalty
+ * @typedef {{
+ *   id: string, points: number, reason: 'earn' | 'redeem' | 'refund' | 'adjustment',
+ *   note: string | null, invoiceNumber: string | null, createdByName: string | null, createdAt: string,
+ * }} LoyaltyLedgerItem
+ * @typedef {{ items: LoyaltyLedgerItem[], total: number, page: number, pageSize: number }} LoyaltyLedger
+ */
+
+/** Whether loyalty is on, the earning rate and the rewards. @returns {Promise<Loyalty>} */
+export const getLoyalty = () => apiRequest('/v1/loyalty', { business: true });
+
+/** @param {{ enabled: boolean, pointsPerRand: number }} body @returns {Promise<Loyalty>} */
+export const updateLoyaltySettings = (body) =>
+  apiRequest('/v1/loyalty/settings', { method: 'PUT', business: true, json: body });
+
+/** @param {{ name: string, pointsCost: number, discountCents: number }} body @returns {Promise<LoyaltyReward>} */
+export const createLoyaltyReward = (body) =>
+  apiRequest('/v1/loyalty/rewards', { method: 'POST', business: true, json: body });
+
+/** @param {string} rewardId @param {Partial<{ name: string, pointsCost: number, discountCents: number, isActive: boolean }>} body @returns {Promise<LoyaltyReward>} */
+export const updateLoyaltyReward = (rewardId, body) =>
+  apiRequest(`/v1/loyalty/rewards/${rewardId}`, { method: 'PATCH', business: true, json: body });
+
+/** The customer joins the programme. Their consent is recorded. @param {string} customerId @returns {Promise<CustomerDetail>} */
+export const enrolCustomerInLoyalty = (customerId) =>
+  apiRequest(`/v1/customers/${customerId}/loyalty/enrol`, {
+    method: 'POST',
+    business: true,
+    json: { consent: true },
+  });
+
+/** Leaving forfeits any points. @param {string} customerId @returns {Promise<CustomerDetail>} */
+export const removeCustomerFromLoyalty = (customerId) =>
+  apiRequest(`/v1/customers/${customerId}/loyalty/leave`, { method: 'POST', business: true });
+
+/** @param {string} customerId @param {number} points @param {string} reason @returns {Promise<CustomerDetail>} */
+export const adjustLoyaltyPoints = (customerId, points, reason) =>
+  apiRequest(`/v1/customers/${customerId}/loyalty/adjust`, {
+    method: 'POST',
+    business: true,
+    json: { points, reason },
+  });
+
+/** @param {string} customerId @param {{ page?: number, pageSize?: number }} [options] @returns {Promise<LoyaltyLedger>} */
+export const getLoyaltyLedger = (customerId, options = {}) => {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(options)) {
+    if (value !== undefined) params.set(name, String(value));
+  }
+  return apiRequest(`/v1/customers/${customerId}/loyalty?${params}`, { business: true });
 };

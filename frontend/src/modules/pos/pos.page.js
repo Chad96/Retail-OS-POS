@@ -1,6 +1,8 @@
 import { h } from '../../core/dom/h.js';
 import {
+  enrolCustomerInLoyalty,
   getCurrentShift,
+  getLoyalty,
   listParkedSales,
   listRegisters,
   listStock,
@@ -14,6 +16,7 @@ import { createCartPanel } from './cart-panel.js';
 import { createCartStore } from './cart-store.js';
 import { createCatalogue } from './catalogue.js';
 import { openDiscountDialog } from './discount-dialog.js';
+import { openRewardPickerDialog } from './reward-picker-dialog.js';
 import { openCustomerPickerDialog } from '../customers/customer-picker-dialog.js';
 import { openCloseShiftDialog } from '../registers/close-shift-dialog.js';
 import { openOpenShiftDialog } from '../registers/open-shift-dialog.js';
@@ -52,10 +55,26 @@ export default {
           ? `Exchange for ${exchangeInvoice} (credit note ${exchangeFor})`
           : `Exchange (credit note ${exchangeFor})`;
     }
+    /**
+     * Whether loyalty is on and its rewards, once known (null until loaded or when the person may not see it).
+     * @type {import('../../core/api/resources.js').Loyalty | null}
+     */
+    let loyalty = null;
     /** VAT rate in force for each VAT category, for the price preview. */
     const rates = new Map();
     let destroyed = false;
     let busy = false;
+
+    if (workspace.can('loyalty.view')) {
+      void getLoyalty()
+        .then((result) => {
+          loyalty = result;
+          cartPanel.refreshCustomer();
+        })
+        .catch(() => {
+          // Loyalty stays out of the way: the till sells exactly as before.
+        });
+    }
 
     void listTaxCategories()
       .then((categories) => {
@@ -226,6 +245,43 @@ export default {
       },
       onCharge: () => void charge(),
       canPickCustomer: workspace.can('customers.view'),
+      loyalty: () => loyalty,
+      canJoinLoyalty: workspace.can('customers.create'),
+      onJoinLoyalty: () => {
+        const customer = cart.customer;
+        if (!customer) return;
+        void confirmDialog({
+          title: `Add ${customer.name} to loyalty?`,
+          message:
+            'Only do this if the customer has agreed. Their purchases will then earn points they can spend on rewards, and we record that they agreed.',
+          confirmLabel: 'They agreed',
+        }).then(async (ok) => {
+          if (!ok) return;
+          try {
+            const joined = await enrolCustomerInLoyalty(customer.id);
+            cart.setCustomer({
+              id: joined.id,
+              name: joined.name,
+              loyaltyEnrolled: joined.loyaltyEnrolled,
+              loyaltyPoints: joined.loyaltyPoints,
+            });
+            toast.success('Joined loyalty', { message: joined.name });
+          } catch (error) {
+            toast.error('Could not add them to loyalty', {
+              message: error instanceof Error ? error.message : 'Please try again.',
+            });
+          }
+        });
+      },
+      onRedeem: () => {
+        const customer = cart.customer;
+        if (!customer || !loyalty) return;
+        void openRewardPickerDialog({
+          customer,
+          rewards: loyalty.rewards.filter((reward) => reward.isActive),
+          onPick: (reward) => cart.setReward(reward),
+        });
+      },
       onCustomer: () =>
         void openCustomerPickerDialog({
           canCreate: workspace.can('customers.create'),

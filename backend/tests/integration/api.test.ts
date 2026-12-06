@@ -695,6 +695,7 @@ describe('HTTP API', () => {
         'customers.create',
         'customers.view',
         'inventory.view',
+        'loyalty.view',
         'products.view',
         'registers.view',
         'sales.create',

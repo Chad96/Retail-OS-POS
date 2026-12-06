@@ -252,6 +252,7 @@ export function openPayDialog({ cart, branch, note, onSold }) {
             payments,
             ...(note ? { note } : {}),
             ...(cart.customer ? { customerId: cart.customer.id } : {}),
+            ...(cart.reward ? { rewardId: cart.reward.id } : {}),
           });
           modal.close('sold');
           onSold(result);
@@ -350,6 +351,17 @@ export function openSaleCompleteDialog({ result, onNewSale }) {
         row('Amount paid', formatMoney(result.amountDueCents), 'pay-summary__row--due'),
         row('VAT included', formatMoney(result.vatCents)),
       ),
+      result.loyalty
+        ? h(
+            'dl',
+            { class: 'pay-summary' },
+            result.loyalty.redeemed > 0
+              ? row('Points spent on reward', String(result.loyalty.redeemed))
+              : null,
+            row('Points earned', String(result.loyalty.earned)),
+            row('Points balance', String(result.loyalty.balance)),
+          )
+        : null,
       result.replayed
         ? createAlert({
             tone: 'info',

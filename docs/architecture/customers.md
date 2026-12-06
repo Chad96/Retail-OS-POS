@@ -30,7 +30,7 @@ Private details sit in a **separate table with its own Row Level Security policy
 
 `customer_summary` returns visits, spend and refunded amounts straight from `sales` and `refunds`, so refunds reduce a customer's spend automatically.
 
-Parked sales do not remember a customer: pick one again when the sale is resumed.
+Parked sales do not remember a customer: pick one again when the sale is resumed. Loyalty (points, rewards and joining) is in [loyalty.md](loyalty.md).
 
 ## Permissions
 
@@ -50,6 +50,5 @@ Customers (search by name or phone, filter active/archived), a customer page (de
 
 ## Not yet
 
-- Loyalty points, rewards and redemption (7b).
 - Customer VAT details on a full tax invoice above the abridged limit (the fields exist; the receipt wording still says it is not a full tax invoice, pending tax review).
 - A data export for a subject-access request.

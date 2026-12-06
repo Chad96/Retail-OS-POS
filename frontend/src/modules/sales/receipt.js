@@ -127,6 +127,20 @@ export function createReceipt(sale, { width = '80mm' } = {}) {
       ),
       r.change ? row('Change', r.change, true) : null,
     ),
+    r.loyalty
+      ? h(
+          'div',
+          { class: 'receipt__totals' },
+          r.loyalty.redeemed > 0
+            ? row(
+                r.loyalty.rewardName ? `Reward: ${r.loyalty.rewardName}` : 'Reward',
+                `-${r.loyalty.redeemed} points`,
+              )
+            : null,
+          row('Points earned', String(r.loyalty.earned)),
+          r.loyalty.balance !== null ? row('Points balance', String(r.loyalty.balance)) : null,
+        )
+      : null,
     h('p', { class: 'receipt__thanks' }, 'Thank you'),
   );
 }

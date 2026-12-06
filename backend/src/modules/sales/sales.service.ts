@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { BusinessContext } from '../../core/auth/auth.types.js';
 import { NotFoundError, ValidationError } from '../../core/errors/app-error.js';
 import { localDayEnd, localDayStart } from '../../core/time/local-day.js';
+import { loadSaleLoyalty } from '../loyalty/loyalty.repository.js';
 import { branchIsVisible } from '../stock/stock.repository.js';
 import {
   loadBranchNames,
@@ -121,17 +122,21 @@ export async function getSale(
   const row = await loadSale(db.userDb, business.businessId, saleId);
   if (!row) throw new NotFoundError('Sale not found');
 
-  const [items, payments, branches, people, receipt, refundRows, customer] = await Promise.all([
-    loadSaleItems(db.userDb, business.businessId, saleId),
-    loadSalePayments(db.userDb, business.businessId, saleId),
-    loadBranchNames(db.service, business.businessId, [row.branch_id]),
-    loadPersonNames(db.userDb, [row.cashier_user_id]),
-    loadReceiptHeader(db.service, business.businessId, row.branch_id),
-    loadRefundsForSales(db.userDb, business.businessId, [saleId]),
-    business.permissions.has('customers.view')
-      ? loadSaleCustomer(db.service, business.businessId, saleId)
-      : Promise.resolve(null),
-  ]);
+  const [items, payments, branches, people, receipt, refundRows, customer, loyaltyRows] =
+    await Promise.all([
+      loadSaleItems(db.userDb, business.businessId, saleId),
+      loadSalePayments(db.userDb, business.businessId, saleId),
+      loadBranchNames(db.service, business.businessId, [row.branch_id]),
+      loadPersonNames(db.userDb, [row.cashier_user_id]),
+      loadReceiptHeader(db.service, business.businessId, row.branch_id),
+      loadRefundsForSales(db.userDb, business.businessId, [saleId]),
+      business.permissions.has('customers.view')
+        ? loadSaleCustomer(db.service, business.businessId, saleId)
+        : Promise.resolve(null),
+      business.permissions.has('loyalty.view')
+        ? loadSaleLoyalty(db.service, business.businessId, saleId)
+        : Promise.resolve([]),
+    ]);
   const refundIds = refundRows.map((r) => r.id);
   const [refundedQuantities, cardRefunded, refunderNames] = await Promise.all([
     loadRefundedQuantities(db.userDb, business.businessId, refundIds),
@@ -163,7 +168,10 @@ export async function getSale(
 
   return {
     ...summarise(row, branches, people, refundedCents),
-    customer,
+    customer: customer
+      ? { id: customer.id, name: customer.name, anonymised: customer.anonymised }
+      : null,
+    loyalty: summariseLoyalty(loyaltyRows, customer?.loyaltyPoints ?? null),
     receipt,
     refunds: refundRows.map((r) => ({
       id: r.id,
@@ -209,4 +217,22 @@ export async function getSale(
     })),
     vatSummary: [...groups.values()].sort((a, b) => b.rateBps - a.rateBps),
   };
+}
+
+function summariseLoyalty(
+  rows: Array<{ points: number; reason: string; note: string | null }>,
+  balance: number | null,
+): { earned: number; redeemed: number; rewardName: string | null; balance: number | null } | null {
+  if (rows.length === 0) return null;
+  let earned = 0;
+  let redeemed = 0;
+  let rewardName: string | null = null;
+  for (const row of rows) {
+    if (row.reason === 'earn') earned += row.points;
+    if (row.reason === 'redeem') {
+      redeemed += -row.points;
+      rewardName = row.note;
+    }
+  }
+  return { earned, redeemed, rewardName, balance };
 }

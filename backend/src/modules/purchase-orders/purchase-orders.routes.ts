@@ -3,6 +3,7 @@ import { requireBusiness, requireUser, type AuthGuards } from '../../core/auth/a
 import type { AppContext } from '../../core/context.js';
 import {
   cancelPurchaseOrderBody,
+  closePurchaseOrderBody,
   createPurchaseOrderBody,
   declinePurchaseOrderBody,
   listPurchaseOrdersQuery,
@@ -14,6 +15,7 @@ import {
 import {
   approvePurchaseOrder,
   cancelPurchaseOrder,
+  closePurchaseOrder,
   createPurchaseOrder,
   declinePurchaseOrder,
   getPurchaseOrder,
@@ -110,6 +112,18 @@ export async function purchaseOrdersRoutes(
     const { purchaseOrderId } = purchaseOrderParams.parse(request.params);
     const { reason } = cancelPurchaseOrderBody.parse(request.body);
     return cancelPurchaseOrder(
+      db(request),
+      actor(request),
+      requireBusiness(request),
+      purchaseOrderId,
+      reason,
+    );
+  });
+
+  app.post('/purchase-orders/:purchaseOrderId/close', manage, async (request) => {
+    const { purchaseOrderId } = purchaseOrderParams.parse(request.params);
+    const { reason } = closePurchaseOrderBody.parse(request.body);
+    return closePurchaseOrder(
       db(request),
       actor(request),
       requireBusiness(request),

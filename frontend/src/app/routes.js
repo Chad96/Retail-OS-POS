@@ -241,6 +241,22 @@ const productionRoutes = [
     load: () => import('../modules/purchases/purchase-order.page.js'),
   },
   {
+    path: '/purchases/:purchaseOrderId/receive',
+    name: 'goods-receipt-new',
+    title: 'Receive goods',
+    layout: 'app',
+    permission: 'purchases.receive',
+    load: () => import('../modules/purchases/receipt.page.js'),
+  },
+  {
+    path: '/purchases/:purchaseOrderId/receive/:receiptId',
+    name: 'goods-receipt',
+    title: 'Goods received',
+    layout: 'app',
+    permission: 'purchases.view',
+    load: () => import('../modules/purchases/receipt.page.js'),
+  },
+  {
     path: '/reports',
     name: 'reports',
     title: 'Reports',

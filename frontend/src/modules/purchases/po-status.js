@@ -9,6 +9,9 @@ export const PO_STATUS_LABEL = /** @type {const} */ ({
   draft: 'Draft',
   submitted: 'Waiting for approval',
   approved: 'Approved',
+  partially_received: 'Part received',
+  received: 'Received',
+  closed: 'Closed short',
   cancelled: 'Cancelled',
 });
 
@@ -16,6 +19,9 @@ const TONE = /** @type {const} */ ({
   draft: 'neutral',
   submitted: 'warning',
   approved: 'success',
+  partially_received: 'info',
+  received: 'success',
+  closed: 'neutral',
   cancelled: 'neutral',
 });
 

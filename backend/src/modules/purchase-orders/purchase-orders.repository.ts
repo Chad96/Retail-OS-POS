@@ -32,6 +32,9 @@ export interface PurchaseOrderRow {
   cancelled_by: string | null;
   cancelled_at: string | null;
   cancel_reason: string | null;
+  closed_by: string | null;
+  closed_at: string | null;
+  close_reason: string | null;
   purchase_order_lines?: Array<{ count: number }>;
 }
 
@@ -47,7 +50,7 @@ export interface PurchaseOrderLineRow {
 }
 
 const COLUMNS =
-  'id, branch_id, supplier_id, po_number, status, expected_date, supplier_reference, note, total_cents, version, created_by, created_at, submitted_by, submitted_at, approval_required, approved_by, approved_at, approved_own, declined_by, declined_at, decline_reason, cancelled_by, cancelled_at, cancel_reason';
+  'id, branch_id, supplier_id, po_number, status, expected_date, supplier_reference, note, total_cents, version, created_by, created_at, submitted_by, submitted_at, approval_required, approved_by, approved_at, approved_own, declined_by, declined_at, decline_reason, cancelled_by, cancelled_at, cancel_reason, closed_by, closed_at, close_reason';
 
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
@@ -104,6 +107,51 @@ export async function loadPurchaseOrderLines(
     .order('line_no');
   throwIfError(error);
   return (data ?? []) as PurchaseOrderLineRow[];
+}
+
+/**
+ * How much of each line (by line number) has arrived: confirmed goods-received notes
+ * only, since a draft count has not moved anything.
+ */
+export async function loadReceivedQuantities(
+  userDb: SupabaseClient,
+  businessId: string,
+  purchaseOrderId: string,
+): Promise<Map<number, number>> {
+  const { data, error } = await userDb
+    .from('goods_receipt_lines')
+    .select(
+      'quantity, purchase_order_lines!inner(line_no), goods_receipts!inner(status, purchase_order_id)',
+    )
+    .eq('business_id', businessId)
+    .eq('goods_receipts.purchase_order_id', purchaseOrderId)
+    .eq('goods_receipts.status', 'confirmed');
+  throwIfError(error);
+  const received = new Map<number, number>();
+  for (const row of (data ?? []) as unknown as Array<{
+    quantity: number | string;
+    purchase_order_lines: { line_no: number };
+  }>) {
+    const lineNo = row.purchase_order_lines.line_no;
+    received.set(lineNo, (received.get(lineNo) ?? 0) + Number(row.quantity));
+  }
+  return received;
+}
+
+export async function rpcClosePurchaseOrder(
+  service: SupabaseClient,
+  actorUserId: string,
+  businessId: string,
+  purchaseOrderId: string,
+  reason: string,
+): Promise<void> {
+  const { error } = await service.rpc('close_purchase_order', {
+    p_actor: actorUserId,
+    p_business_id: businessId,
+    p_po_id: purchaseOrderId,
+    p_reason: reason,
+  });
+  throwIfError(error);
 }
 
 export async function loadSupplierNames(

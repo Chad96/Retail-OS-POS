@@ -85,7 +85,9 @@ erDiagram
 | `registers`, `shifts` | Tills at a branch and the shifts worked on them: opening float, counted cash, expected cash and the difference, fixed at close. Sales and refunds carry a `shift_id` filled in by a trigger | registers: `registers.view`; shifts: your own, or all with `registers.manage` |
 | `cash_movements` | Cash in, cash out and payouts against a shift, each with a reason and who recorded and approved it. Append-only | visible with the shift (your own, or all with `registers.manage`) |
 | `suppliers`, `purchasing_settings` | Businesses you buy from (archived, never deleted), and the one-row-per-business approval limit for purchase orders | with `purchases.view` (owner and manager only: it includes seeing costs) |
-| `purchase_orders`, `purchase_order_lines` | What the business means to buy: draft, submitted, approved or cancelled; costs in cents excluding VAT. Fixed by triggers once submitted; never deleted. Numbered `PO-000001`... on submission | with `purchases.view` for branches the user can access |
+| `purchase_orders`, `purchase_order_lines` | What the business means to buy: draft, submitted, approved, part received, received, closed short or cancelled; costs in cents excluding VAT. Fixed by triggers once submitted; never deleted. Numbered `PO-000001`... on submission | with `purchases.view` for branches the user can access |
+| `goods_receipts`, `goods_receipt_lines` | Deliveries counted against a purchase order: a draft count, then confirmed (stock moves, numbered `GRN-000001`...) or discarded. Confirmed notes are immutable | with `purchases.view` for branches the user can access |
+| `variant_cost_history` | Every change to a product's cost price, with source (first cost, edited, delivery), who and which note. Append-only | with `products.view_costs` |
 | `parked_sales` | Baskets set aside at the till: items, quantities and discounts only, never prices. Disposable (not a sale); written only by the backend | with `sales.create` for branches the user can access |
 | `stocktakes`, `stocktake_lines` | Counts of a branch, with what was expected when each item was counted | with `inventory.view` for the branch |
 

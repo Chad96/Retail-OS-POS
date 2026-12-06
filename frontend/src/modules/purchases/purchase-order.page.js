@@ -6,6 +6,8 @@ import {
   declinePurchaseOrder,
   getPurchaseOrder,
   getPurchasingSettings,
+  listOrderReceipts,
+  closePurchaseOrder,
   listStock,
   listSuppliers,
   submitPurchaseOrder,
@@ -50,6 +52,7 @@ export default {
     const { workspace } = ctx.services;
     const canManage = workspace.can('purchases.manage');
     const canApprove = workspace.can('purchases.approve');
+    const canReceive = workspace.can('purchases.receive');
     const orderId = ctx.params.purchaseOrderId ?? null;
 
     let destroyed = false;
@@ -57,6 +60,9 @@ export default {
     let order = null;
     /** @type {import('../../core/api/resources.js').Supplier[]} */
     let suppliers = [];
+    /** The goods-received notes for this order (empty until goods have been counted). */
+    /** @type {import('../../core/api/resources.js').ReceiptSummary[]} */
+    let receipts = [];
     let thresholdCents = 500000;
     /**
      * The lines being edited.
@@ -84,15 +90,17 @@ export default {
     async function load() {
       replaceChildren(page, backButton, createLoadingRegion({ lines: 6, label: 'Loading' }));
       try {
-        const [loadedSuppliers, settings, loadedOrder] = await Promise.all([
+        const [loadedSuppliers, settings, loadedOrder, loadedReceipts] = await Promise.all([
           canManage ? listSuppliers({ status: 'all', pageSize: 100 }) : Promise.resolve(null),
           getPurchasingSettings().catch(() => null),
           orderId ? getPurchaseOrder(orderId) : Promise.resolve(null),
+          orderId ? listOrderReceipts(orderId).catch(() => []) : Promise.resolve([]),
         ]);
         if (destroyed) return;
         suppliers = loadedSuppliers?.items ?? [];
         if (settings) thresholdCents = settings.approvalThresholdCents;
         order = loadedOrder;
+        receipts = loadedReceipts;
         draw();
       } catch (error) {
         if (destroyed) return;
@@ -184,10 +192,37 @@ export default {
           }),
       });
 
+      const receive = createButton({
+        label: 'Receive goods',
+        variant: 'primary',
+        icon: 'package',
+        href: `/purchases/${po.id}/receive`,
+      });
+      const closeShort = createButton({
+        label: 'Close order short',
+        variant: 'ghost',
+        onClick: () =>
+          void openReasonDialog({
+            title: `Close ${poTitle(po)} short`,
+            description:
+              'The rest of this order will not arrive. What has been received stays in stock; nothing more can be received against it.',
+            label: 'Why will the rest not arrive?',
+            confirmLabel: 'Close order',
+            onSubmit: async (reason) => {
+              order = await closePurchaseOrder(po.id, reason);
+              toast.info('Order closed short');
+              draw();
+            },
+          }),
+      });
+
       const actions = [];
       if (po.status === 'submitted' && canApprove) actions.push(decline, approve);
       if (canManage && (po.status === 'submitted' || po.status === 'approved'))
         actions.push(cancel);
+      const receivable = po.status === 'approved' || po.status === 'partially_received';
+      if (canManage && po.status === 'partially_received') actions.push(closeShort);
+      if (canReceive && receivable) actions.push(receive);
 
       const timeline = [
         ['Raised', `${po.createdByName ?? 'Someone'} on ${when.format(new Date(po.createdAt))}`],
@@ -212,6 +247,12 @@ export default {
           ? [
               'Cancelled',
               `${po.cancelledByName ?? 'Someone'} on ${when.format(new Date(po.cancelledAt))}${po.cancelReason ? `: ${po.cancelReason}` : ''}`,
+            ]
+          : null,
+        po.closedAt
+          ? [
+              'Closed short',
+              `${po.closedByName ?? 'Someone'} on ${when.format(new Date(po.closedAt))}${po.closeReason ? `: ${po.closeReason}` : ''}`,
             ]
           : null,
       ].filter((row) => row !== null);
@@ -254,6 +295,7 @@ export default {
             h('strong', { class: 'tabular-nums' }, formatMoney(po.totalCents)),
           ),
         ),
+        receiptsPanel(),
         h(
           'section',
           { class: 'surface po-panel', 'aria-labelledby': 'po-history' },
@@ -269,8 +311,36 @@ export default {
       );
     }
 
+    /** The goods-received notes written against this order. Null when there are none. */
+    function receiptsPanel() {
+      const shown = receipts.filter((r) => r.status !== 'discarded');
+      if (shown.length === 0) return null;
+      return h(
+        'section',
+        { class: 'surface po-panel', 'aria-labelledby': 'po-receipts' },
+        h('h2', { id: 'po-receipts', class: 'po-panel__title' }, 'Goods received'),
+        h(
+          'ul',
+          { class: 'po-receipts' },
+          shown.map((r) =>
+            h(
+              'li',
+              null,
+              h(
+                'a',
+                { href: `/purchases/${r.purchaseOrder.id}/receive/${r.id}` },
+                r.grnNumber ?? 'Counting in progress',
+              ),
+              ` · ${r.status === 'draft' ? 'Draft count' : 'Confirmed'} · ${day.format(new Date(`${r.receivedOn}T00:00:00`))} · ${formatMoney(r.totalCostCents)} excl. VAT`,
+            ),
+          ),
+        ),
+      );
+    }
+
     /** @param {import('../../core/api/resources.js').PurchaseOrderLine[]} rows */
     function linesTable(rows) {
+      const showReceived = rows.some((r) => r.receivedQuantity > 0);
       return h(
         'div',
         { class: 'po-table-wrap' },
@@ -286,6 +356,7 @@ export default {
               null,
               h('th', { scope: 'col' }, 'Item'),
               h('th', { scope: 'col', class: 'po-num' }, 'Quantity'),
+              showReceived ? h('th', { scope: 'col', class: 'po-num' }, 'Received') : null,
               h('th', { scope: 'col', class: 'po-num' }, 'Unit cost (excl. VAT)'),
               h('th', { scope: 'col', class: 'po-num' }, 'Total'),
             ),
@@ -308,6 +379,9 @@ export default {
                   { class: 'po-num tabular-nums' },
                   `${formatQuantity(line.quantity)} ${unitLabel(line.unit).toLowerCase()}`,
                 ),
+                showReceived
+                  ? h('td', { class: 'po-num tabular-nums' }, formatQuantity(line.receivedQuantity))
+                  : null,
                 h('td', { class: 'po-num tabular-nums' }, formatMoney(line.unitCostCents)),
                 h('td', { class: 'po-num tabular-nums' }, formatMoney(line.lineTotalCents)),
               ),

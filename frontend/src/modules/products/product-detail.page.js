@@ -19,6 +19,7 @@ import { confirmDialog } from '../../components/overlay/confirm.js';
 import { icon } from '../../components/icon/icon.js';
 import { toast } from '../../components/toast/toast.js';
 import { unitLabel } from './catalogue-options.js';
+import { openCostHistoryDialog } from './cost-history-dialog.js';
 import { openEditProductDialog } from './product-dialog.js';
 import { createProductImagePanel } from './product-image-panel.js';
 import { openVariantDialog } from './variant-dialog.js';
@@ -188,6 +189,27 @@ export default {
           return h('div', { class: 'badge-row' }, badges);
         },
       });
+      if (canViewCosts) {
+        columns.push({
+          key: 'history',
+          header: 'Cost history',
+          hideHeader: true,
+          align: 'end',
+          render: (variant) =>
+            createButton({
+              label: `Cost history for ${variant.name || variant.sku}`,
+              icon: 'clock',
+              iconOnly: true,
+              variant: 'ghost',
+              size: 'sm',
+              onClick: () =>
+                void openCostHistoryDialog({
+                  variantId: variant.id,
+                  name: variant.name || variant.sku,
+                }),
+            }),
+        });
+      }
       if (canManage) {
         columns.push({
           key: 'actions',

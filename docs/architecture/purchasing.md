@@ -1,6 +1,6 @@
 # Purchasing (Phase 6)
 
-What exists after slice 6a: suppliers, purchase orders (draft, submit, optional approval, decline, cancel) and the approval limit. Nothing here touches stock. Receiving goods, goods-received notes, cost-price updates and per-product cost history are slice 6b.
+What exists after slice 6b: suppliers, purchase orders (draft, submit, optional approval, decline, cancel, close short), the approval limit, receiving goods against an order (goods-received notes), cost-price updates from deliveries, and per-product cost and purchase history. Orders themselves never touch stock; only a confirmed delivery does.
 
 ## The ideas
 
@@ -30,7 +30,7 @@ draft | submitted | approved --cancel--> cancelled
 - **Approval is optional.** An order whose total (excl. VAT) is **above** the business's approval limit waits for a manager; at or below it, submitting approves it on the spot ("within the approval limit"). The limit defaults to **R5 000** and a manager can change it from the Purchase orders page; **0 makes every order wait**. The limit in force when an order is submitted decides, and whether approval was needed is recorded on the order.
 - **Approving your own order is allowed** (a sole owner has no one else) but recorded: the order shows "their own order" and the audit entry carries `own_order: true`.
 - **Declining** needs a reason and sends the order back to a draft so whoever raised it can change it and send it again. The reason stays visible on the draft.
-- **Cancelling** a draft needs no reason; cancelling anything that was sent does. A cancelled order cannot be reopened. (In 6b, an order with goods already received cannot be cancelled.)
+- **Cancelling** a draft needs no reason; cancelling anything that was sent does. A cancelled order cannot be reopened. An order with goods already received cannot be cancelled: close it short instead.
 - **Orders are never deleted.** A mistake is cancelled with a reason.
 
 ## Once sent, an order is fixed
@@ -60,9 +60,26 @@ All reads go through Row Level Security (a browser can read, never write); every
 
 `GET/POST /v1/suppliers`, `GET/PATCH /v1/suppliers/:id`; `GET/POST /v1/purchase-orders`, `GET/PUT /v1/purchase-orders/:id`, `POST /v1/purchase-orders/:id/submit|approve|decline|cancel`; `GET/PUT /v1/purchasing/settings` (the approval limit).
 
-## Not yet (6b and later)
+## Receiving goods (6b)
 
-- Receiving goods against an order, partial deliveries and goods-received notes; stock moves only when a delivery is confirmed.
-- Updating a product's cost price from a delivery, and the per-product cost-price history.
-- Supplier invoice references (and blocking the same invoice twice for one supplier).
+- **Two steps.** A delivery is first *counted*: a draft note records how many of each line arrived, the unit cost on the delivery (excluding VAT), an optional supplier invoice number and total (including VAT, for reference) and the date. A draft changes nothing in stock and can be edited (guarded by a version) or discarded. *Confirming* it is the only moment stock moves.
+- **Confirming**, in one transaction: locks the order, then the note; re-checks every line against what is still outstanding (so two people confirming at once cannot over-receive); takes a gap-free number (`GRN-000001`...); adds each line to branch stock as a `purchase_receipt` movement tied to the note; optionally sets each product's cost price; and moves the order to *Part received* or *Received*.
+- **Over-delivery is refused**, with how much can still come. Partial deliveries are normal: an order can have many notes.
+- **Cost price follows the delivery ("last cost")**, per line (the "Update cost price" switch, on by default). Every change to a cost price, from a delivery or by hand, is written to `variant_cost_history` by a trigger, with who changed it and, for deliveries, which note. History is append-only.
+- **The same supplier invoice cannot be received twice** from one supplier (a confirmed note per supplier and invoice number).
+- **Closing short.** For a part-received order whose rest will not arrive, a manager closes it with a reason. What was received stays; nothing more can be received. An order with no goods received is cancelled instead.
+- Confirmed notes are immutable; mistakes are corrected with a stock adjustment, never by editing a note.
+
+| Permission | Owner | Manager | Cashier |
+| --- | :-: | :-: | :-: |
+| `purchases.receive` (count, confirm and discard deliveries) | yes | yes | |
+| `products.view_costs` (a product's cost history) | yes | yes | |
+
+Audited as `goods_receipt.saved`, `.confirmed`, `.discarded` and `purchase_order.closed`.
+
+Endpoints: `GET /v1/receipts`, `GET/POST /v1/purchase-orders/:id/receipts`, `GET/PUT /v1/receipts/:id`, `POST /v1/receipts/:id/confirm|discard`, `POST /v1/purchase-orders/:id/close`, `GET /v1/variants/:id/cost-history` and `GET /v1/variants/:id/purchases`. Screens: the order page (Receive goods, Close order short, a Goods received list), the receive page, and a cost-history dialog on each variant of a product.
+
+## Not yet
+
+- Returning goods to a supplier (supplier credit notes).
 - Per-line input VAT (Phase 8), and amending an approved order.

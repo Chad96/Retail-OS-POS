@@ -5,6 +5,7 @@ import { createEmptyState } from '../../components/feedback/empty-state.js';
 import { icon } from '../../components/icon/icon.js';
 import { toast } from '../../components/toast/toast.js';
 import { createBusinessSection } from './business-section.js';
+import { createOfflineSection } from './offline-section.js';
 import { createVatSection } from './vat-section.js';
 import './settings.css';
 
@@ -46,6 +47,19 @@ export default {
           label: 'VAT',
           icon: 'receipt',
           render: () => createVatSection({ workspace: ctx.services.workspace }),
+        },
+        {
+          id: 'offline',
+          label: 'Offline',
+          icon: 'wifi-off',
+          render: () => {
+            const section = createOfflineSection({
+              workspace: ctx.services.workspace,
+              offline: ctx.services.offline,
+            });
+            cleanups.push(section.destroy);
+            return section.el;
+          },
         },
         {
           id: 'hardware',

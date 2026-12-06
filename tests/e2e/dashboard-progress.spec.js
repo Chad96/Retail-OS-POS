@@ -31,9 +31,14 @@ test.describe('the dashboard build progress', () => {
     await expect(reports).toContainText('Complete');
     await expect(reports).toContainText('register reconciliation');
 
-    // Later phases are not claimed.
+    // Offline sync is under way: the catalogue is built, offline cash sales are not.
     const sync = panel.getByRole('listitem').filter({ hasText: 'Offline sync' });
-    await expect(sync).not.toContainText('In progress');
+    await expect(sync).toContainText('In progress');
+    await expect(sync).toContainText('offline cash sales and reconciliation are next');
+
+    // Later phases are not claimed.
+    const hardware = panel.getByRole('listitem').filter({ hasText: 'Hardware' });
+    await expect(hardware).not.toContainText('In progress');
 
     // The "Today" panel no longer says checkout is not live, and prints no stray "null".
     const today = page.getByRole('region', { name: 'Today' });

@@ -1,0 +1,155 @@
+/* Purchase orders: the list, and the editor / detail page. */
+
+.purchases-branch {
+  margin: 0 0 var(--space-3);
+}
+
+.purchases-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(10rem, 13rem) minmax(10rem, 14rem);
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+@media (max-width: 720px) {
+  .purchases-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.purchases-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+/* ---- One order -------------------------------------------------------------------- */
+.po-panel {
+  margin-bottom: var(--space-4);
+  padding: var(--space-4);
+}
+
+.po-panel__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-md);
+}
+
+.po-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 720px) {
+  .po-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.po-facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.po-fact {
+  display: grid;
+  grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.po-fact dt {
+  color: var(--color-text-muted);
+}
+
+.po-fact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.po-table-wrap {
+  /* The positioning parent for the visually hidden helpers inside the table (its caption and
+     the "Remove" heading): without it they escape this scroll area and widen the whole page. */
+  position: relative;
+  margin-top: var(--space-3);
+  overflow-x: auto;
+}
+
+.po-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.po-table th,
+.po-table td {
+  padding: var(--space-2) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.po-table th {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.po-table .po-num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.po-input {
+  width: 6.5rem;
+  height: var(--control-h-md);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: end;
+}
+
+.po-input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.po-input[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.po-money {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.po-total {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-lg);
+}
+
+.po-approval-note {
+  margin: var(--space-2) 0 0;
+  text-align: end;
+}
+
+.po-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

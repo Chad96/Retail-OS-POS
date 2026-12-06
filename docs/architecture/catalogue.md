@@ -8,7 +8,7 @@ What exists after slice 3a: products, variants, barcodes, categories and VAT cat
 - A **variant** is the thing that is actually sold (a size, a colour). Every product has at least one: a single-variant product has one default variant. SKU, selling price and barcodes belong to the variant.
 - **Barcodes** are unique per business, many per variant. SKUs are unique per business, ignoring case.
 - Nothing is deleted. Products, variants and categories are **archived**, and each row carries `version` and `updated_at` so offline sync can reconcile later.
-- **Cost prices** live in `variant_costs`, readable only with `products.view_costs` (owner and manager). A cashier's API responses leave cost out entirely.
+- **Cost prices** live in `variant_costs`, readable only with `products.view_costs` (owner and manager). A cashier's API responses leave cost out entirely. Cost prices **exclude VAT** (the catalogue labels them "Cost price (excl. VAT)"), matching purchase orders and the profit reports to come; selling prices are VAT-inclusive.
 
 ## Money and VAT
 

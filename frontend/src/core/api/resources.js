@@ -907,3 +907,149 @@ export const recordCashMovement = (shiftId, body) =>
  */
 export const reviewShift = (shiftId, body) =>
   apiRequest(`/v1/shifts/${shiftId}/review`, { method: 'POST', business: true, json: body });
+
+// ---- Suppliers and purchase orders (Phase 6a) --------------------------------------
+
+/**
+ * @typedef {{
+ *   id: string, name: string, contactName: string | null, phone: string | null,
+ *   email: string | null, vatNumber: string | null, paymentTerms: string | null,
+ *   notes: string | null, isActive: boolean, createdAt: string,
+ * }} Supplier
+ * @typedef {{ items: Supplier[], total: number, page: number, pageSize: number }} SupplierList
+ * @typedef {'draft' | 'submitted' | 'approved' | 'cancelled'} PurchaseOrderStatus
+ * @typedef {{
+ *   id: string, poNumber: string | null, status: PurchaseOrderStatus,
+ *   supplier: { id: string, name: string }, branch: { id: string, name: string },
+ *   expectedDate: string | null, totalCents: number, lineCount: number,
+ *   createdByName: string | null, createdAt: string,
+ * }} PurchaseOrderSummary
+ * @typedef {{ items: PurchaseOrderSummary[], total: number, page: number, pageSize: number }} PurchaseOrderList
+ * @typedef {{
+ *   lineNo: number, variantId: string, description: string, sku: string, unit: string,
+ *   quantity: number, unitCostCents: number, lineTotalCents: number,
+ * }} PurchaseOrderLine
+ * @typedef {PurchaseOrderSummary & {
+ *   version: number, supplierReference: string | null, note: string | null,
+ *   lines: PurchaseOrderLine[], submittedByName: string | null, submittedAt: string | null,
+ *   approvalRequired: boolean | null, approvedByName: string | null, approvedAt: string | null,
+ *   approvedOwn: boolean | null, declinedByName: string | null, declinedAt: string | null,
+ *   declineReason: string | null, cancelledByName: string | null, cancelledAt: string | null,
+ *   cancelReason: string | null,
+ * }} PurchaseOrderDetail
+ * @typedef {{
+ *   supplierId: string, branchId: string, expectedDate?: string | null,
+ *   supplierReference?: string | null, note?: string | null,
+ *   lines: Array<{ variantId: string, quantity: number, unitCostCents: number }>,
+ * }} PurchaseOrderInput
+ */
+
+/**
+ * @param {{ query?: string, status?: 'active' | 'archived' | 'all', page?: number, pageSize?: number }} [options]
+ * @returns {Promise<SupplierList>}
+ */
+export const listSuppliers = (options = {}) => {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(options)) {
+    if (value !== undefined && value !== '') params.set(name, String(value));
+  }
+  return apiRequest(`/v1/suppliers?${params}`, { business: true });
+};
+
+/** @param {{ name: string, contactName?: string, phone?: string, email?: string, vatNumber?: string, paymentTerms?: string, notes?: string }} body @returns {Promise<Supplier>} */
+export const createSupplier = (body) =>
+  apiRequest('/v1/suppliers', { method: 'POST', business: true, json: body });
+
+/**
+ * A field set to null is cleared.
+ *
+ * @param {string} supplierId
+ * @param {Partial<{ name: string, contactName: string | null, phone: string | null, email: string | null, vatNumber: string | null, paymentTerms: string | null, notes: string | null, isActive: boolean }>} body
+ */
+export const updateSupplier = (supplierId, body) =>
+  apiRequest(`/v1/suppliers/${supplierId}`, { method: 'PATCH', business: true, json: body });
+
+/**
+ * A branch's purchase orders, newest first.
+ *
+ * @param {string} branchId
+ * @param {{ status?: PurchaseOrderStatus, supplierId?: string, query?: string, page?: number, pageSize?: number }} [options]
+ * @returns {Promise<PurchaseOrderList>}
+ */
+export const listPurchaseOrders = (branchId, options = {}) => {
+  const params = new URLSearchParams({ branchId });
+  for (const [name, value] of Object.entries(options)) {
+    if (value !== undefined && value !== '') params.set(name, String(value));
+  }
+  return apiRequest(`/v1/purchase-orders?${params}`, { business: true });
+};
+
+/** @param {string} purchaseOrderId @returns {Promise<PurchaseOrderDetail>} */
+export const getPurchaseOrder = (purchaseOrderId) =>
+  apiRequest(`/v1/purchase-orders/${purchaseOrderId}`, { business: true });
+
+/**
+ * Saves a new draft. Only WHICH items, how many and the agreed unit cost
+ * (excluding VAT) are sent: the server works out the line totals, the order
+ * total and, later, the PO number.
+ *
+ * @param {PurchaseOrderInput} body
+ * @returns {Promise<PurchaseOrderDetail>}
+ */
+export const createPurchaseOrder = (body) =>
+  apiRequest('/v1/purchase-orders', { method: 'POST', business: true, json: body });
+
+/**
+ * Replaces a draft. `version` is the one that was read, so nobody overwrites
+ * someone else's change.
+ *
+ * @param {string} purchaseOrderId
+ * @param {PurchaseOrderInput & { version: number }} body
+ * @returns {Promise<PurchaseOrderDetail>}
+ */
+export const updatePurchaseOrder = (purchaseOrderId, body) =>
+  apiRequest(`/v1/purchase-orders/${purchaseOrderId}`, {
+    method: 'PUT',
+    business: true,
+    json: body,
+  });
+
+/** @param {string} purchaseOrderId @param {number} version @returns {Promise<PurchaseOrderDetail>} */
+export const submitPurchaseOrder = (purchaseOrderId, version) =>
+  apiRequest(`/v1/purchase-orders/${purchaseOrderId}/submit`, {
+    method: 'POST',
+    business: true,
+    json: { version },
+  });
+
+/** @param {string} purchaseOrderId @returns {Promise<PurchaseOrderDetail>} */
+export const approvePurchaseOrder = (purchaseOrderId) =>
+  apiRequest(`/v1/purchase-orders/${purchaseOrderId}/approve`, { method: 'POST', business: true });
+
+/** @param {string} purchaseOrderId @param {string} reason @returns {Promise<PurchaseOrderDetail>} */
+export const declinePurchaseOrder = (purchaseOrderId, reason) =>
+  apiRequest(`/v1/purchase-orders/${purchaseOrderId}/decline`, {
+    method: 'POST',
+    business: true,
+    json: { reason },
+  });
+
+/** @param {string} purchaseOrderId @param {string} [reason] @returns {Promise<PurchaseOrderDetail>} */
+export const cancelPurchaseOrder = (purchaseOrderId, reason) =>
+  apiRequest(`/v1/purchase-orders/${purchaseOrderId}/cancel`, {
+    method: 'POST',
+    business: true,
+    json: reason ? { reason } : {},
+  });
+
+/** @returns {Promise<{ approvalThresholdCents: number }>} */
+export const getPurchasingSettings = () =>
+  apiRequest('/v1/purchasing/settings', { business: true });
+
+/** @param {number} approvalThresholdCents @returns {Promise<{ approvalThresholdCents: number }>} */
+export const updatePurchasingSettings = (approvalThresholdCents) =>
+  apiRequest('/v1/purchasing/settings', {
+    method: 'PUT',
+    business: true,
+    json: { approvalThresholdCents },
+  });

@@ -65,7 +65,7 @@ export function openCreateProductDialog({ categories, taxCategories, canViewCost
   const price = createMoneyField({ label: 'Selling price (including VAT)' });
   const cost = canViewCosts
     ? createMoneyField({
-        label: 'Cost price',
+        label: 'Cost price (excl. VAT)',
         optional: true,
         hint: 'What one costs you. Leave empty if you do not know yet.',
       })

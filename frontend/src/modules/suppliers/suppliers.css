@@ -1,0 +1,18 @@
+/* Suppliers. */
+
+.toolbar--two {
+  grid-template-columns: minmax(0, 1fr) minmax(10rem, 14rem);
+}
+
+.suppliers-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}

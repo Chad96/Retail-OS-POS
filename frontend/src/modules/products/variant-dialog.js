@@ -49,7 +49,7 @@ export function openVariantDialog({ product, variant, canViewCosts, onChanged })
   });
   const cost = canViewCosts
     ? createMoneyField({
-        label: 'Cost price',
+        label: 'Cost price (excl. VAT)',
         optional: true,
         valueCents: variant?.costPriceCents ?? undefined,
         hint: 'What one costs you.',

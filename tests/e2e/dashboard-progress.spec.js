@@ -26,17 +26,21 @@ test.describe('the dashboard build progress', () => {
     const customers = panel.getByRole('listitem').filter({ hasText: 'Customers & loyalty' });
     await expect(customers).toContainText('Complete');
     await expect(customers).toContainText('loyalty points and rewards');
-    const upNext = panel.getByRole('listitem').filter({ hasText: 'Reports' });
-    await expect(upNext).toContainText('Up next');
+    // Reports are under way: sales and profit are built, stock, VAT and registers are not.
+    const reports = panel.getByRole('listitem').filter({ hasText: 'Reports' });
+    await expect(reports).toContainText('In progress');
+    await expect(reports).toContainText('stock, VAT and register reports are next');
 
     // Later phases are not claimed.
-    const reports = panel.getByRole('listitem').filter({ hasText: 'Reports' });
-    await expect(reports).not.toContainText('In progress');
+    const sync = panel.getByRole('listitem').filter({ hasText: 'Offline sync' });
+    await expect(sync).not.toContainText('In progress');
 
     // The "Today" panel no longer says checkout is not live, and prints no stray "null".
     const today = page.getByRole('region', { name: 'Today' });
     await expect(today).not.toContainText('once checkout is live');
-    await expect(today).toContainText('Phase 8');
+    // The owner sees real figures for the day.
+    await expect(today).toContainText('Net sales');
+    await expect(today).toContainText('Gross profit');
     await expect(page.locator('main')).not.toContainText('null');
   });
 });

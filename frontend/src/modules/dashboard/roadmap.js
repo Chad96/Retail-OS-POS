@@ -39,8 +39,7 @@ export const ROADMAP = [
   {
     phase: 8,
     title: 'Reports',
-    detail: 'Sales, profit, stock and VAT reporting',
-    badge: 'Up next',
+    detail: 'Sales and profit reports done; stock, VAT and register reports are next',
   },
   { phase: 9, title: 'Offline sync', detail: 'Offline sales queue and reconciliation' },
   { phase: 10, title: 'Hardware', detail: 'Scanners, printers, cash drawers' },

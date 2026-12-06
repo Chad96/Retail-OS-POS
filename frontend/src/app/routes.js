@@ -35,9 +35,12 @@ export const NAV_SECTIONS = /** @type {NavSection[]} */ ([
 ]);
 
 /**
+ * An honest "arrives in Phase N" screen for a route whose phase is not built yet. Every route is
+ * built now, so none uses it; it stays for the next unbuilt screen.
+ *
  * @param {Parameters<typeof import('./pages/coming-soon.page.js').createComingSoonPage>[0]} details
  */
-const comingSoon = (details) => () =>
+export const comingSoon = (details) => () =>
   import('./pages/coming-soon.page.js').then((module) => module.createComingSoonPage(details));
 
 /** Screens shown before someone has a workspace. */
@@ -268,18 +271,9 @@ const productionRoutes = [
     name: 'reports',
     title: 'Reports',
     layout: 'app',
+    permission: 'reports.view',
     nav: { section: 'Insights', icon: 'chart-column' },
-    load: comingSoon({
-      title: 'Reports',
-      icon: 'chart-column',
-      phase: 8,
-      summary: 'Sales, profit, stock and tax reporting with CSV/PDF export.',
-      capabilities: [
-        'Daily, weekly and monthly sales; gross profit and COGS',
-        'Best- and slow-moving products',
-        'VAT and register reconciliation reports',
-      ],
-    }),
+    load: () => import('../modules/reports/reports.page.js'),
   },
   {
     path: '/employees',

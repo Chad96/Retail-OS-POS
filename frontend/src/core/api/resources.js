@@ -1300,3 +1300,60 @@ export const getLoyaltyLedger = (customerId, options = {}) => {
   }
   return apiRequest(`/v1/customers/${customerId}/loyalty?${params}`, { business: true });
 };
+
+// ---- Sales reports (Phase 8a) --------------------------------------------------------
+
+/**
+ * Money is whole cents. Cost and profit fields are null for people without permission to see costs.
+ * @typedef {{
+ *   salesCount: number, refundCount: number, grossSalesCents: number, refundsCents: number,
+ *   netSalesCents: number, vatCents: number, netExVatCents: number, unitsSold: number,
+ *   discountsCents: number, cashRoundingCents: number, averageSaleCents: number,
+ *   cogsCents: number | null, grossProfitCents: number | null, marginBps: number | null,
+ *   zeroCostLines: number | null,
+ * }} ReportTotals
+ * @typedef {{ start: string, salesCount: number, netSalesCents: number, netExVatCents: number, grossProfitCents: number | null }} ReportPoint
+ * @typedef {{ method: 'cash' | 'card', receivedCents: number, refundedCents: number, netCents: number }} ReportPayment
+ * @typedef {{ categoryId: string | null, name: string, units: number, netSalesCents: number, netExVatCents: number, grossProfitCents: number | null }} ReportCategory
+ * @typedef {{ userId: string, name: string, salesCount: number, netSalesCents: number }} ReportEmployee
+ * @typedef {{ branchId: string, name: string, salesCount: number, netSalesCents: number, netExVatCents: number, grossProfitCents: number | null }} ReportBranch
+ * @typedef {{ variantId: string, description: string, sku: string, category: string, units: number, netSalesCents: number, netExVatCents: number, grossProfitCents: number | null }} ReportProduct
+ * @typedef {{
+ *   period: { from: string, to: string, group: 'day' | 'week' | 'month', timezone: string, branchId: string | null },
+ *   canSeeCosts: boolean, totals: ReportTotals, series: ReportPoint[], byPayment: ReportPayment[],
+ *   byCategory: ReportCategory[], byEmployee: ReportEmployee[], byBranch: ReportBranch[],
+ *   bestProducts: ReportProduct[], slowProducts: ReportProduct[],
+ * }} SalesReport
+ * @typedef {{ from: string, to: string, branchId?: string, group?: 'day' | 'week' | 'month' }} SalesReportParams
+ */
+
+/** @param {Record<string, string | undefined>} params */
+const query = (params) => {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') search.set(key, value);
+  }
+  return search.toString();
+};
+
+/**
+ * The figures are worked out by the server from the sales, refunds and recorded costs; nothing
+ * is calculated in the browser.
+ *
+ * @param {SalesReportParams} params
+ * @returns {Promise<SalesReport>}
+ */
+export const getSalesReport = (params) =>
+  apiRequest(`/v1/reports/sales?${query({ ...params })}`, { business: true });
+
+/**
+ * One section of the report as a CSV file.
+ *
+ * @param {'summary' | 'series' | 'products' | 'categories' | 'employees' | 'branches' | 'payments'} section
+ * @param {SalesReportParams} params
+ * @returns {Promise<{ blob: Blob, filename: string }>}
+ */
+export const exportSalesReport = (section, params) =>
+  apiDownload(`/v1/reports/sales/export?${query({ ...params, section })}`, {
+    fallbackName: `sales-${section}.csv`,
+  });

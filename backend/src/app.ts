@@ -20,6 +20,7 @@ import { productImagesRoutes } from './modules/product-images/product-images.rou
 import { productsRoutes } from './modules/products/products.routes.js';
 import { parkedSalesRoutes } from './modules/parked-sales/parked-sales.routes.js';
 import { customersRoutes } from './modules/customers/customers.routes.js';
+import { reportsRoutes } from './modules/reports/reports.routes.js';
 import { loyaltyRoutes } from './modules/loyalty/loyalty.routes.js';
 import { goodsReceiptsRoutes } from './modules/goods-receipts/goods-receipts.routes.js';
 import { purchaseOrdersRoutes } from './modules/purchase-orders/purchase-orders.routes.js';
@@ -120,6 +121,7 @@ export async function buildApp({
       await v1.register(goodsReceiptsRoutes, { ctx, guards });
       await v1.register(customersRoutes, { ctx, guards });
       await v1.register(loyaltyRoutes, { ctx, guards });
+      await v1.register(reportsRoutes, { ctx, guards });
       await v1.register(transfersRoutes, { ctx, guards });
       await v1.register(stocktakesRoutes, { ctx, guards });
     },

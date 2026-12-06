@@ -203,3 +203,24 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Today */
+.today {
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+.today__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.today__stat dd {
+  margin: 0;
+}
+
+.today__value {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+}

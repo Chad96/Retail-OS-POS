@@ -4,6 +4,9 @@ import { createButton, setButtonLoading } from '../../components/button/button.j
 import { createBadge } from '../../components/badge/badge.js';
 import { createEmptyState } from '../../components/feedback/empty-state.js';
 import { icon } from '../../components/icon/icon.js';
+import { getBusiness, getSalesReport } from '../../core/api/resources.js';
+import { formatMoney } from '../../core/format/money.js';
+import { todayIn } from '../reports/report-range.js';
 import { describeSystemStatus } from '../../app/services/system-status.js';
 import { CURRENT_PHASE, ROADMAP } from './roadmap.js';
 import './dashboard.css';
@@ -12,6 +15,7 @@ import './dashboard.css';
 export default {
   render(outlet, ctx) {
     const statusPanel = createStatusPanel(ctx.services.status);
+    const todayPanel = createTodayPanel(ctx.services.workspace);
 
     outlet.append(
       h(
@@ -30,18 +34,7 @@ export default {
         h(
           'div',
           { class: 'dashboard-grid' },
-          h(
-            'section',
-            { class: 'surface dashboard-grid__wide', 'aria-labelledby': 'dash-today' },
-            panelHeader('dash-today', 'Today', createBadge({ label: 'Phase 8', tone: 'neutral' })),
-            createEmptyState({
-              icon: 'chart-column',
-              title: 'Daily totals arrive with reporting',
-              description:
-                'Sales, revenue and VAT totals for the day will appear here in Phase 8. Until then, every sale is under Sales, and the cash in each till is under Registers.',
-              compact: true,
-            }),
-          ),
+          todayPanel.el,
           statusPanel.el,
           createRoadmapPanel(),
           createShortcutsPanel(),
@@ -49,7 +42,10 @@ export default {
       ),
     );
 
-    return statusPanel.destroy;
+    return () => {
+      statusPanel.destroy();
+      todayPanel.destroy();
+    };
   },
 };
 
@@ -272,4 +268,88 @@ function formatUptime(seconds) {
   if (hours > 0) return `${hours}h ${minutes}m`;
   if (minutes > 0) return `${minutes}m`;
   return `${seconds}s`;
+}
+
+/**
+ * Today's figures, straight from the sales report. Only people who may view reports see them;
+ * everyone else is pointed at the sales list and the registers. Failing to load never stops the
+ * dashboard: the panel just says so.
+ *
+ * @param {import('../../core/auth/workspace-store.js').WorkspaceStore} workspace
+ */
+function createTodayPanel(workspace) {
+  let destroyed = false;
+  const content = h('div', { class: 'today' });
+  const el = h(
+    'section',
+    { class: 'surface dashboard-grid__wide', 'aria-labelledby': 'dash-today' },
+    panelHeader(
+      'dash-today',
+      'Today',
+      workspace.can('reports.view')
+        ? createButton({ label: 'Full reports', href: '/reports', size: 'sm', variant: 'ghost' })
+        : null,
+    ),
+    content,
+  );
+
+  if (!workspace.can('reports.view')) {
+    content.append(
+      createEmptyState({
+        icon: 'receipt',
+        title: 'Your sales are under Sales',
+        description:
+          'Every sale is listed under Sales, and the cash in each till is under Registers. Reports are for owners and managers.',
+        compact: true,
+      }),
+    );
+    return { el, destroy: () => {} };
+  }
+
+  content.append(h('p', { class: 'text-muted' }, 'Loading today’s figures'));
+  void (async () => {
+    try {
+      const business = await getBusiness().catch(() => null);
+      const day = todayIn(business?.timezone ?? 'Africa/Johannesburg');
+      const report = await getSalesReport({ from: day, to: day, group: 'day' });
+      if (destroyed) return;
+      const t = report.totals;
+      /** @param {string} label @param {string} value */
+      const stat = (label, value) =>
+        h(
+          'div',
+          { class: 'today__stat' },
+          h('dt', { class: 'text-muted' }, label),
+          h('dd', { class: 'today__value tabular-nums' }, value),
+        );
+      content.replaceChildren(
+        h(
+          'dl',
+          { class: 'today__stats' },
+          stat('Net sales', formatMoney(t.netSalesCents)),
+          stat('Sales', String(t.salesCount)),
+          stat('VAT', formatMoney(t.vatCents)),
+          stat('Refunds', formatMoney(t.refundsCents)),
+          t.grossProfitCents === null
+            ? null
+            : stat('Gross profit', formatMoney(t.grossProfitCents)),
+        ),
+      );
+    } catch {
+      if (destroyed) return;
+      content.replaceChildren(
+        h(
+          'p',
+          { class: 'text-muted' },
+          'We could not load today’s figures. Open Reports to try again.',
+        ),
+      );
+    }
+  })();
+  return {
+    el,
+    destroy: () => {
+      destroyed = true;
+    },
+  };
 }

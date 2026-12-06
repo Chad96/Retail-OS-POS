@@ -125,6 +125,35 @@ export function toCsv(rows: string[][], delimiter: Delimiter = ','): string {
   return `${BOM}${rows.map((r) => r.map((v) => escapeField(v, delimiter)).join(delimiter)).join('\r\n')}\r\n`;
 }
 
+/** A number already formatted for a spreadsheet (see `numberCell`). Only ever made from a number. */
+export interface NumberCell {
+  readonly number: string;
+}
+
+/** A finite number with a fixed count of decimals, for example -232.61 or 250.00. */
+export function numberCell(value: number, decimals = 2): NumberCell {
+  if (!Number.isFinite(value)) throw new RangeError('A report figure must be a finite number');
+  return { number: value.toFixed(decimals) };
+}
+
+/**
+ * Like toCsv, for report exports with real numbers in them. A number cell is written as it is,
+ * so a negative profit stays a number instead of becoming text; it can only come from a
+ * number, never from user text. Every string is still neutralised.
+ */
+export function toCsvMixed(
+  rows: Array<Array<string | number | NumberCell>>,
+  delimiter: Delimiter = ',',
+): string {
+  const cell = (value: string | number | NumberCell) =>
+    typeof value === 'string'
+      ? escapeField(value, delimiter)
+      : typeof value === 'number'
+        ? String(value)
+        : value.number;
+  return `${BOM}${rows.map((r) => r.map(cell).join(delimiter)).join('\r\n')}\r\n`;
+}
+
 /** Undoes neutraliseFormula, so a file exported and imported again round-trips. */
 export function restoreFormula(value: string): string {
   return /^'[=+\-@\t\r]/.test(value) ? value.slice(1) : value;

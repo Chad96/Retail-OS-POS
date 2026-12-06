@@ -5,7 +5,9 @@ import {
   neutraliseFormula,
   parseCsv,
   restoreFormula,
+  numberCell,
   toCsv,
+  toCsvMixed,
 } from './csv.js';
 
 describe('parseCsv()', () => {
@@ -94,5 +96,26 @@ describe('writing', () => {
     expect(neutraliseFormula('49.99')).toBe('49.99');
     expect(restoreFormula("'quoted but harmless")).toBe("'quoted but harmless");
     expect(toCsv([['=HYPERLINK("x")']])).toContain(`"'=HYPERLINK(""x"")"`);
+  });
+});
+
+describe('toCsvMixed (report exports)', () => {
+  it('writes number cells as numbers, even negative ones, and neutralises every string', () => {
+    const text = toCsvMixed([
+      ['Product', 'Units', 'Profit (R)'],
+      ['=HYPERLINK("x")', 5, numberCell(-232.61)],
+      ['+1 deal', 0, numberCell(0)],
+      ['Tea', 3, numberCell(250)],
+    ]);
+    expect(text).toContain(`"'=HYPERLINK(""x"")",5,-232.61`);
+    expect(text).toContain(`'+1 deal,0,0.00`);
+    expect(text).toContain('Tea,3,250.00');
+    expect(text.startsWith('\ufeff')).toBe(true);
+    expect(text.endsWith('\r\n')).toBe(true);
+  });
+
+  it('refuses a number cell that is not a finite number', () => {
+    expect(() => numberCell(Number.NaN)).toThrow(RangeError);
+    expect(() => numberCell(Number.POSITIVE_INFINITY)).toThrow(RangeError);
   });
 });

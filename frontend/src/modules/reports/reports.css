@@ -1,0 +1,111 @@
+/* Sales reports. */
+
+.report-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.report-dates {
+  display: contents;
+}
+
+.report-dates[hidden] {
+  display: none;
+}
+
+.report-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.report-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.report-tile {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.report-tile__label {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.report-tile__value {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+}
+
+.report-tile__hint {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.report-panel {
+  min-width: 0;
+  padding: var(--space-4);
+}
+
+.report-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.report-panel__title {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: var(--space-4);
+}
+
+.report-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 9rem;
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.report-chart__col {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 2px;
+  height: 100%;
+}
+
+.report-chart__bar {
+  min-height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--color-accent, var(--color-primary, currentColor));
+}
+
+.report-chart__bar--negative {
+  background: var(--color-danger, currentColor);
+}
+
+.report-note {
+  margin: 0;
+  font-size: var(--text-sm);
+}

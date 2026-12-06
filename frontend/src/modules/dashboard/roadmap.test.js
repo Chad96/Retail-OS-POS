@@ -17,15 +17,18 @@ describe('the dashboard build roadmap', () => {
     }
   });
 
-  it('shows checkout, registers, purchasing and customers as built, and reports as up next', () => {
-    // Phases 0-7 are complete; phase 8 (reports) is up next and not started.
+  it('shows phases 0-7 as built and reports as the phase in progress', () => {
+    // Phases 0-7 are complete; phase 8 (reports) is under way: sales and profit reports are
+    // built, stock, VAT and register reports are not.
     expect(CURRENT_PHASE).toBe(8);
     expect(ROADMAP.find((i) => i.phase === 4)?.detail).toMatch(/refunds/);
     expect(ROADMAP.find((i) => i.phase === 5)?.detail).toMatch(/shifts/);
     expect(ROADMAP.find((i) => i.phase === 6)?.detail).toMatch(/receiving goods/);
     expect(ROADMAP.find((i) => i.phase === 7)?.detail).toMatch(/loyalty points and rewards/);
     expect(ROADMAP.find((i) => i.phase === 7)?.badge).toBeUndefined();
-    expect(ROADMAP.find((i) => i.phase === CURRENT_PHASE)?.badge).toBe('Up next');
+    expect(ROADMAP.find((i) => i.phase === CURRENT_PHASE)?.detail).toMatch(
+      /stock, VAT and register reports are next/,
+    );
   });
 
   it('only describes later phases as upcoming: nothing after the current phase claims to be built', () => {

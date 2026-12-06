@@ -133,6 +133,8 @@ describe('HTTP edge behaviour (no database)', () => {
       ['POST', '/v1/receipts/3f2504e0-4f89-41d3-9a0c-0305e82c3301/discard'],
       ['GET', '/v1/variants/3f2504e0-4f89-41d3-9a0c-0305e82c3301/cost-history'],
       ['GET', '/v1/variants/3f2504e0-4f89-41d3-9a0c-0305e82c3301/purchases'],
+      ['GET', '/v1/reports/sales?from=2026-01-01&to=2026-01-31'],
+      ['GET', '/v1/reports/sales/export?section=series&from=2026-01-01&to=2026-01-31'],
       ['GET', '/v1/loyalty'],
       ['PUT', '/v1/loyalty/settings'],
       ['POST', '/v1/loyalty/rewards'],

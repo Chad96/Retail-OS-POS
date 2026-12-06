@@ -95,6 +95,8 @@ erDiagram
 | `parked_sales` | Baskets set aside at the till: items, quantities and discounts only, never prices. Disposable (not a sale); written only by the backend | with `sales.create` for branches the user can access |
 | `stocktakes`, `stocktake_lines` | Counts of a branch, with what was expected when each item was counted | with `inventory.view` for the branch |
 
+Reports (`public.sales_report`) are a function, not a table: it reads the immutable sale, refund and cost rows and returns the whole report, so no report data is stored. It is callable only by the backend, re-checks `reports.view` and branch access, and only returns cost and profit to `reports.view_costs`.
+
 `authenticated` and `anon` have **no insert, update or delete privileges anywhere**. All writes use the backend's service role.
 
 ## Row Level Security

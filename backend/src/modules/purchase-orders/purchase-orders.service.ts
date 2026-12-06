@@ -10,9 +10,11 @@ import {
   loadPurchaseOrder,
   loadPurchaseOrderLines,
   loadPurchaseOrders,
+  loadReceivedQuantities,
   loadSupplierNames,
   rpcApprovePurchaseOrder,
   rpcCancelPurchaseOrder,
+  rpcClosePurchaseOrder,
   rpcDeclinePurchaseOrder,
   rpcSavePurchaseOrder,
   rpcSubmitPurchaseOrder,
@@ -50,7 +52,14 @@ async function namesFor(
 ): Promise<Names> {
   const peopleIds = new Set<string>();
   for (const r of rows) {
-    for (const id of [r.created_by, r.submitted_by, r.approved_by, r.declined_by, r.cancelled_by]) {
+    for (const id of [
+      r.created_by,
+      r.submitted_by,
+      r.approved_by,
+      r.declined_by,
+      r.cancelled_by,
+      r.closed_by,
+    ]) {
       if (id) peopleIds.add(id);
     }
   }
@@ -103,9 +112,10 @@ export async function getPurchaseOrder(
 ): Promise<PurchaseOrderDetailDto> {
   const row = await loadPurchaseOrder(db.userDb, business.businessId, purchaseOrderId);
   if (!row) throw new NotFoundError('Purchase order not found');
-  const [lines, names] = await Promise.all([
+  const [lines, names, received] = await Promise.all([
     loadPurchaseOrderLines(db.userDb, business.businessId, purchaseOrderId),
     namesFor(db, business, [row]),
+    loadReceivedQuantities(db.userDb, business.businessId, purchaseOrderId),
   ]);
   const person = (id: string | null) => (id ? (names.people.get(id) ?? null) : null);
   return {
@@ -122,6 +132,7 @@ export async function getPurchaseOrder(
       quantity: num(line.quantity),
       unitCostCents: num(line.unit_cost_cents),
       lineTotalCents: num(line.line_total_cents),
+      receivedQuantity: received.get(line.line_no) ?? 0,
     })),
     submittedByName: person(row.submitted_by),
     submittedAt: row.submitted_at,
@@ -135,6 +146,9 @@ export async function getPurchaseOrder(
     cancelledByName: person(row.cancelled_by),
     cancelledAt: row.cancelled_at,
     cancelReason: row.cancel_reason,
+    closedByName: person(row.closed_by),
+    closedAt: row.closed_at,
+    closeReason: row.close_reason,
   };
 }
 
@@ -218,6 +232,24 @@ export async function cancelPurchaseOrder(
   reason: string | undefined,
 ): Promise<PurchaseOrderDetailDto> {
   await rpcCancelPurchaseOrder(
+    db.service,
+    actorUserId,
+    business.businessId,
+    purchaseOrderId,
+    reason,
+  );
+  return getPurchaseOrder(db, business, purchaseOrderId);
+}
+
+/** The rest of a part-received order will not arrive: close it, with a reason. */
+export async function closePurchaseOrder(
+  db: Db,
+  actorUserId: string,
+  business: BusinessContext,
+  purchaseOrderId: string,
+  reason: string,
+): Promise<PurchaseOrderDetailDto> {
+  await rpcClosePurchaseOrder(
     db.service,
     actorUserId,
     business.businessId,

@@ -15,7 +15,15 @@ import './purchases.css';
 
 const PAGE_SIZE = 25;
 const SEARCH_DELAY_MS = 300;
-const STATUSES = /** @type {const} */ (['draft', 'submitted', 'approved', 'cancelled']);
+const STATUSES = /** @type {const} */ ([
+  'draft',
+  'submitted',
+  'approved',
+  'partially_received',
+  'received',
+  'closed',
+  'cancelled',
+]);
 const when = new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium' });
 
 /**

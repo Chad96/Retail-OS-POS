@@ -11,7 +11,7 @@ test.describe('the dashboard build progress', () => {
     await page.goto('/');
 
     const panel = page.getByRole('region', { name: 'Build progress' });
-    await expect(panel).toContainText('6 of 12 phases complete');
+    await expect(panel).toContainText('7 of 12 phases complete');
 
     // Checkout and registers are built and merged.
     const checkout = panel.getByRole('listitem').filter({ hasText: 'Checkout' });
@@ -19,10 +19,12 @@ test.describe('the dashboard build progress', () => {
     await expect(checkout).toContainText('Complete');
     const registers = panel.getByRole('listitem').filter({ hasText: 'Registers & cash' });
     await expect(registers).toContainText('Complete');
-    // Purchasing is under way: suppliers and orders are built, receiving goods is not.
+    // Purchasing is built, including receiving goods; customers are up next.
     const purchasing = panel.getByRole('listitem').filter({ hasText: 'Purchasing' });
-    await expect(purchasing).toContainText('In progress');
-    await expect(purchasing).toContainText('receiving goods is next');
+    await expect(purchasing).toContainText('Complete');
+    await expect(purchasing).toContainText('receiving goods');
+    const customers = panel.getByRole('listitem').filter({ hasText: 'Customers & loyalty' });
+    await expect(customers).toContainText('Up next');
 
     // Later phases are not claimed.
     const reports = panel.getByRole('listitem').filter({ hasText: 'Reports' });

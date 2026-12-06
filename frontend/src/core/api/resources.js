@@ -917,7 +917,7 @@ export const reviewShift = (shiftId, body) =>
  *   notes: string | null, isActive: boolean, createdAt: string,
  * }} Supplier
  * @typedef {{ items: Supplier[], total: number, page: number, pageSize: number }} SupplierList
- * @typedef {'draft' | 'submitted' | 'approved' | 'cancelled'} PurchaseOrderStatus
+ * @typedef {'draft' | 'submitted' | 'approved' | 'partially_received' | 'received' | 'closed' | 'cancelled'} PurchaseOrderStatus
  * @typedef {{
  *   id: string, poNumber: string | null, status: PurchaseOrderStatus,
  *   supplier: { id: string, name: string }, branch: { id: string, name: string },
@@ -927,7 +927,7 @@ export const reviewShift = (shiftId, body) =>
  * @typedef {{ items: PurchaseOrderSummary[], total: number, page: number, pageSize: number }} PurchaseOrderList
  * @typedef {{
  *   lineNo: number, variantId: string, description: string, sku: string, unit: string,
- *   quantity: number, unitCostCents: number, lineTotalCents: number,
+ *   quantity: number, unitCostCents: number, lineTotalCents: number, receivedQuantity: number,
  * }} PurchaseOrderLine
  * @typedef {PurchaseOrderSummary & {
  *   version: number, supplierReference: string | null, note: string | null,
@@ -935,7 +935,8 @@ export const reviewShift = (shiftId, body) =>
  *   approvalRequired: boolean | null, approvedByName: string | null, approvedAt: string | null,
  *   approvedOwn: boolean | null, declinedByName: string | null, declinedAt: string | null,
  *   declineReason: string | null, cancelledByName: string | null, cancelledAt: string | null,
- *   cancelReason: string | null,
+ *   cancelReason: string | null, closedByName: string | null, closedAt: string | null,
+ *   closeReason: string | null,
  * }} PurchaseOrderDetail
  * @typedef {{
  *   supplierId: string, branchId: string, expectedDate?: string | null,
@@ -1053,3 +1054,120 @@ export const updatePurchasingSettings = (approvalThresholdCents) =>
     business: true,
     json: { approvalThresholdCents },
   });
+
+// ---- Receiving goods, and cost history (Phase 6b) ------------------------------------
+
+/**
+ * @typedef {'draft' | 'confirmed' | 'discarded'} ReceiptStatus
+ * @typedef {{
+ *   id: string, grnNumber: string | null, status: ReceiptStatus,
+ *   purchaseOrder: { id: string, poNumber: string | null },
+ *   supplier: { id: string, name: string }, branch: { id: string, name: string },
+ *   supplierInvoiceRef: string | null, receivedOn: string, totalCostCents: number,
+ *   lineCount: number, createdByName: string | null, createdAt: string, confirmedAt: string | null,
+ * }} ReceiptSummary
+ * @typedef {{
+ *   lineNo: number, orderLineNo: number, variantId: string, description: string, sku: string,
+ *   unit: string, quantity: number, orderedQuantity: number, unitCostCents: number,
+ *   lineTotalCents: number, updateCost: boolean,
+ * }} ReceiptLine
+ * @typedef {ReceiptSummary & {
+ *   version: number, supplierInvoiceTotalCents: number | null, note: string | null,
+ *   lines: ReceiptLine[], confirmedByName: string | null, discardedByName: string | null,
+ *   discardedAt: string | null,
+ * }} ReceiptDetail
+ * @typedef {{
+ *   supplierInvoiceRef?: string | null, supplierInvoiceTotalCents?: number | null,
+ *   receivedOn?: string | null, note?: string | null,
+ *   lines: Array<{ lineNo: number, quantity: number, unitCostCents?: number, updateCost: boolean }>,
+ * }} ReceiptInput
+ * @typedef {{
+ *   goodsReceiptId: string, grnNumber: string, orderStatus: string, linesReceived: number,
+ *   costsUpdated: number,
+ * }} ConfirmReceiptResult
+ * @typedef {{
+ *   id: string, oldCostCents: number | null, newCostCents: number,
+ *   source: 'initial' | 'manual' | 'purchase',
+ *   goodsReceipt: { id: string, grnNumber: string | null } | null,
+ *   changedByName: string | null, createdAt: string,
+ * }} CostHistoryItem
+ * @typedef {{ items: CostHistoryItem[], total: number, page: number, pageSize: number }} CostHistory
+ * @typedef {{
+ *   goodsReceiptId: string, grnNumber: string, receivedOn: string,
+ *   supplier: { id: string, name: string }, poNumber: string | null, quantity: number,
+ *   unitCostCents: number,
+ * }} PurchaseHistoryItem
+ * @typedef {{ items: PurchaseHistoryItem[], total: number, page: number, pageSize: number }} PurchaseHistory
+ */
+
+/** The goods-received notes written against one purchase order, oldest first. @param {string} purchaseOrderId @returns {Promise<ReceiptSummary[]>} */
+export const listOrderReceipts = (purchaseOrderId) =>
+  apiRequest(`/v1/purchase-orders/${purchaseOrderId}/receipts`, { business: true });
+
+/** @param {string} receiptId @returns {Promise<ReceiptDetail>} */
+export const getReceipt = (receiptId) =>
+  apiRequest(`/v1/receipts/${receiptId}`, { business: true });
+
+/**
+ * Saves a draft COUNT of what arrived. Nothing moves in stock until it is confirmed.
+ * Only which order line, how many and the unit cost on the delivery (excluding VAT)
+ * are sent: the server works out totals and, on confirmation, the number.
+ *
+ * @param {string} purchaseOrderId
+ * @param {ReceiptInput} body
+ * @returns {Promise<ReceiptDetail>}
+ */
+export const createReceipt = (purchaseOrderId, body) =>
+  apiRequest(`/v1/purchase-orders/${purchaseOrderId}/receipts`, {
+    method: 'POST',
+    business: true,
+    json: body,
+  });
+
+/** @param {string} receiptId @param {ReceiptInput & { version: number }} body @returns {Promise<ReceiptDetail>} */
+export const updateReceipt = (receiptId, body) =>
+  apiRequest(`/v1/receipts/${receiptId}`, { method: 'PUT', business: true, json: body });
+
+/**
+ * Confirms a count: the goods go into stock, costs may update and the note gets its number.
+ *
+ * @param {string} receiptId
+ * @param {number} version
+ * @returns {Promise<ConfirmReceiptResult>}
+ */
+export const confirmReceipt = (receiptId, version) =>
+  apiRequest(`/v1/receipts/${receiptId}/confirm`, {
+    method: 'POST',
+    business: true,
+    json: { version },
+  });
+
+/** @param {string} receiptId @returns {Promise<ReceiptDetail>} */
+export const discardReceipt = (receiptId) =>
+  apiRequest(`/v1/receipts/${receiptId}/discard`, { method: 'POST', business: true });
+
+/** The rest of a part-received order will not arrive: close it, with a reason. @param {string} purchaseOrderId @param {string} reason @returns {Promise<PurchaseOrderDetail>} */
+export const closePurchaseOrder = (purchaseOrderId, reason) =>
+  apiRequest(`/v1/purchase-orders/${purchaseOrderId}/close`, {
+    method: 'POST',
+    business: true,
+    json: { reason },
+  });
+
+/** Every change to a product's cost price, newest first. Needs permission to see costs. @param {string} variantId @param {{ page?: number, pageSize?: number }} [options] @returns {Promise<CostHistory>} */
+export const getCostHistory = (variantId, options = {}) => {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(options)) {
+    if (value !== undefined) params.set(name, String(value));
+  }
+  return apiRequest(`/v1/variants/${variantId}/cost-history?${params}`, { business: true });
+};
+
+/** What has been bought of a product (confirmed deliveries), newest first. @param {string} variantId @param {{ page?: number, pageSize?: number }} [options] @returns {Promise<PurchaseHistory>} */
+export const getPurchaseHistory = (variantId, options = {}) => {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(options)) {
+    if (value !== undefined) params.set(name, String(value));
+  }
+  return apiRequest(`/v1/variants/${variantId}/purchases?${params}`, { business: true });
+};

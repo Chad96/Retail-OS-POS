@@ -57,12 +57,25 @@ export const declinePurchaseOrderBody = z
 export const cancelPurchaseOrderBody = z
   .object({ reason: z.string().trim().min(1).max(200).optional() })
   .strict();
+export const closePurchaseOrderBody = z
+  .object({ reason: z.string().trim().min(1, 'Say why the rest is not coming').max(200) })
+  .strict();
 export const purchasingSettingsBody = z.object({ approvalThresholdCents: cents }).strict();
 
 export const listPurchaseOrdersQuery = z
   .object({
     branchId: z.uuid(),
-    status: z.enum(['draft', 'submitted', 'approved', 'cancelled']).optional(),
+    status: z
+      .enum([
+        'draft',
+        'submitted',
+        'approved',
+        'partially_received',
+        'received',
+        'closed',
+        'cancelled',
+      ])
+      .optional(),
     supplierId: z.uuid().optional(),
     /** Part of a PO number, for finding an order. */
     query: z.string().trim().max(40).optional(),
@@ -77,7 +90,8 @@ export type CreatePurchaseOrderBody = z.infer<typeof createPurchaseOrderBody>;
 export type UpdatePurchaseOrderBody = z.infer<typeof updatePurchaseOrderBody>;
 export type ListPurchaseOrdersQuery = z.infer<typeof listPurchaseOrdersQuery>;
 
-export type PurchaseOrderStatus = 'draft' | 'submitted' | 'approved' | 'cancelled';
+export type PurchaseOrderStatus =
+  'draft' | 'submitted' | 'approved' | 'partially_received' | 'received' | 'closed' | 'cancelled';
 
 export interface PurchaseOrderSummaryDto {
   id: string;
@@ -109,6 +123,8 @@ export interface PurchaseOrderLineDto {
   quantity: number;
   unitCostCents: number;
   lineTotalCents: number;
+  /** How much has been received so far, counting confirmed goods-received notes only. */
+  receivedQuantity: number;
 }
 
 export interface PurchaseOrderDetailDto extends PurchaseOrderSummaryDto {
@@ -130,6 +146,10 @@ export interface PurchaseOrderDetailDto extends PurchaseOrderSummaryDto {
   cancelledByName: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;
+  /** Set when a part-received order was closed because the rest will not arrive. */
+  closedByName: string | null;
+  closedAt: string | null;
+  closeReason: string | null;
 }
 
 export interface PurchasingSettingsDto {

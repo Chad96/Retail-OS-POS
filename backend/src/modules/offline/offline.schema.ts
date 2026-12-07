@@ -110,3 +110,48 @@ export interface OfflineSaleResultDto {
   conflicts: OfflineConflictDto[];
   soldAt: string;
 }
+
+/** Flagged offline sales, for a manager to look at. */
+export const offlineReviewQuery = z
+  .object({
+    status: z.enum(['needs_review', 'reviewed', 'all']).default('needs_review'),
+    /** Leave out for every branch the caller may use. */
+    branchId: z.uuid().optional(),
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  })
+  .strict();
+
+export const offlineReviewParams = z.object({ saleId: z.uuid() });
+
+export const reviewOfflineSaleBody = z
+  .object({ note: z.string().trim().max(500).optional() })
+  .strict();
+
+export type OfflineReviewQuery = z.infer<typeof offlineReviewQuery>;
+export type ReviewOfflineSaleBody = z.infer<typeof reviewOfflineSaleBody>;
+
+export interface OfflineReviewItemDto {
+  saleId: string;
+  invoiceNumber: string;
+  branchId: string;
+  branchName: string;
+  cashierName: string;
+  totalCents: number;
+  soldAt: string;
+  syncedAt: string;
+  deviceId: string;
+  localRef: string;
+  status: 'synced' | 'needs_review' | 'reviewed';
+  conflicts: OfflineConflictDto[];
+  reviewedByName: string;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+}
+
+export interface OfflineReviewListDto {
+  items: OfflineReviewItemDto[];
+  total: number;
+  /** Flagged sales still waiting for a person, across the branches the caller may use. */
+  awaitingReview: number;
+}

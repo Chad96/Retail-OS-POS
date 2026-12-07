@@ -9,7 +9,7 @@
  * it is built and waiting to be merged, or "Up next" when the last phase is
  * done and this one has not been started).
  */
-export const CURRENT_PHASE = 9;
+export const CURRENT_PHASE = 10;
 
 export const ROADMAP = [
   { phase: 0, title: 'Foundation', detail: 'Monorepo, backend, PWA shell, CI' },
@@ -44,8 +44,13 @@ export const ROADMAP = [
   {
     phase: 9,
     title: 'Offline sync',
-    detail: 'Offline catalogue and offline cash sales done; conflict review is next',
+    detail: 'Offline catalogue, offline cash sales, sync queue and manager review',
   },
-  { phase: 10, title: 'Hardware', detail: 'Scanners, printers, cash drawers' },
+  {
+    phase: 10,
+    title: 'Hardware',
+    detail: 'Scanners, printers, cash drawers',
+    badge: 'Up next',
+  },
   { phase: 11, title: 'Production readiness', detail: 'Security, monitoring, deployment' },
 ];

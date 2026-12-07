@@ -267,6 +267,15 @@ const productionRoutes = [
     load: () => import('../modules/purchases/receipt.page.js'),
   },
   {
+    path: '/offline-review',
+    name: 'offline-review',
+    title: 'Offline sale review',
+    layout: 'app',
+    permission: 'offline.review',
+    nav: { section: 'Sell', icon: 'wifi-off' },
+    load: () => import('../modules/offline/offline-review.page.js'),
+  },
+  {
     path: '/offline-sales',
     name: 'offline-sales',
     title: 'Offline sales',

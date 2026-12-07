@@ -1,6 +1,6 @@
 # Offline selling (Phase 9)
 
-Phase 9 is split into slices. **9a** is the foundation: the owner's switch, the downloaded catalogue and where it is kept. **9b** is selling for cash while disconnected: the durable queue, sync, provisional receipts and the server side that records those sales. **9c** (a manager's review of what differs, and the conflict workflow) is not built yet: in 9b a flagged sale is recorded and listed, but nobody can mark it reviewed.
+Phase 9 is split into slices, and all three are built. **9a** is the foundation: the owner's switch, the downloaded catalogue and where it is kept. **9b** is selling for cash while disconnected: the durable queue, sync, provisional receipts and the server side that records those sales. **9c** is a manager's review of the offline sales the server flagged.
 
 ## Decisions (approved)
 
@@ -66,8 +66,25 @@ The figures on the provisional receipt are a preview from the same rules as the 
 - A till whose clock is wrong by more than a few minutes has its sales refused rather than mis-dated.
 - Disconnected tills cannot see each other: two tills can sell the same last item, and stock goes negative and is flagged for recount.
 
+## What 9c builds
+
+A manager's side of the flags that 9b records.
+
+- **Offline sale review** (`/offline-review`, owners and managers: the new permission `offline.review`): lists offline sales that were flagged, by default the ones **waiting for review**, with the sale, branch, cashier, device reference, total, **what differed in words and amounts** ("Sold at R50,00; the price now is R60,00. The customer paid R50,00."), and filters for waiting / reviewed / all and for branch. It shows how many are waiting.
+- **Marking a sale reviewed** records who looked, when, and an optional note (up to 500 characters). **It never changes the sale, its price, its stock or its invoice.** The customer paid what they were shown; review is the record that a person looked. A wrong price, VAT rate or stock count is put right with the normal tools (a price edit, a refund, a stock adjustment or a stocktake), and the conflicts that were found stay on record.
+- A sale is reviewed **once**; a sale with nothing to review, or that does not exist, is refused. A manager may review a sale they made themselves (a sole owner has no one else), as with a register review, but the audit entry records it (`own_sale`). Every review is audited (`offline_sale.reviewed`).
+- **Branch access** is enforced in the database: a reviewer only sees and reviews sales at branches they may use; another business sees nothing.
+- `GET /v1/offline/review?status&branchId&page&pageSize` and `POST /v1/offline/sales/:saleId/review`; the database functions are `list_offline_sales` and `review_offline_sale`.
+
+### Failure scenarios that are tested end to end
+- **Two disconnected tills sell the same stock:** both sales are recorded; the one that takes stock below zero is flagged `stock_recount` and waits for review, the other is clean.
+- **A price changes during an outage:** the sale stands at the price the customer saw and is flagged `price_changed` with both amounts.
+- **The browser is killed mid-send:** the sale is on the device as "sending"; if the server already had it, the retry returns the same sale and stock moves once; if it had not, it is simply sent.
+- **No connection and no right to sell offline:** the till says so plainly.
+
 ## Deliberately not here yet
 
-- Marking a flagged sale reviewed, and a manager's list of what needs review (9c; `offline_sales.status` and its review columns exist for it).
 - Offline refunds, discounts, loyalty rewards, customers and parked sales.
+- Automatic correction of a flagged sale (a manager makes any correction with the normal tools).
+- Notifying a manager that something is waiting (they see the count on the review screen).
 - Caching API responses in the service worker: the app shell is cached (see [pwa-foundation.md](pwa-foundation.md)); business data is only kept through the snapshot above.

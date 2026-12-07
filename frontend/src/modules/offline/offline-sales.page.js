@@ -8,6 +8,7 @@ import { createPageHeader } from '../../components/page-header/page-header.js';
 import { createModal } from '../../components/overlay/modal.js';
 import { createTable } from '../../components/table/table.js';
 import { createProvisionalReceipt } from '../pos/offline-sale-dialogs.js';
+import { describeConflict } from './conflicts.js';
 import { openSaleReceiptDialog } from '../sales/sale-receipt-dialog.js';
 import { preferredPaperWidth } from '../sales/receipt.js';
 import './offline-sales.css';
@@ -48,15 +49,6 @@ export function describeRecord(record) {
         : { label: 'Sent', tone: 'success', detail: '' };
   }
 }
-
-/** "Price changed on Tea", for a flagged sale. @param {{ kind: string, description: string }} conflict */
-const describeConflict = (conflict) =>
-  ({
-    price_changed: `Price changed since the catalogue was downloaded: ${conflict.description}`,
-    rate_changed: `VAT rate changed: ${conflict.description}`,
-    no_longer_for_sale: `No longer for sale: ${conflict.description}`,
-    stock_recount: `Stock needs a recount: ${conflict.description}`,
-  })[conflict.kind] ?? conflict.description;
 
 /**
  * Every sale made offline on this device: what is waiting, what was sent, and what needs a
@@ -148,7 +140,7 @@ export default {
                   createBadge({ label: d.label, tone: d.tone }),
                   d.detail ? h('span', { class: 'text-muted' }, d.detail) : null,
                   ...(r.result?.conflicts ?? []).map((c) =>
-                    h('span', { class: 'text-muted' }, describeConflict(c)),
+                    h('span', { class: 'text-muted' }, describeConflict(c).title),
                   ),
                 );
               },
